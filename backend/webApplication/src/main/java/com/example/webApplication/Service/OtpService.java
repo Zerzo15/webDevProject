@@ -34,8 +34,8 @@ public class OtpService {
     @Value("${otp.expiration-min}")
     private int otpExpiration;
 
-    @Value("${otp.secret}")
-    private String otpSecret;
+    @Value("${otp.alphabet}")
+    private String otpAlphabet;
 
     @Value("${otp.resend-cooldown-min}")
     private int otpResend;
@@ -51,6 +51,47 @@ public class OtpService {
 
     private final SecureRandom secureRandom = new SecureRandom();
 
+    //helper so user cant cheat with the same email 
+    //User@mail, user@mail, user@Mail are the same thing 
+    //they can abuse that if we dont check for it
+    private String normalizeEmail(String email) {
+        return email.trim().toLowerCase(Locale.ROOT);
+    }
+
+    //allow the user to type upper or lower case 
+    //copy from email sometime have white space inside of it
+    private String normalizeCode(String code) {
+        return code.trim().toUpperCase(Locale.ROOT);
+    }
+
+    //create a raw otp (the original otp that the user need to type in)
+    private String generateRawCode() {
+        StringBuilder code = new StringBuilder(otpLength);
+
+        for (int i = 0; i < otpLength; i++) {
+            int randomIndex = secureRandom.nextInt(otpAlphabet.length());
+
+            code.append(otpAlphabet.charAt(randomIndex));
+        }
+
+        return code.toString();
+    }
+
+    private OtpCode createOtp(User user, String normalizedEmail, String rawCode) {
+        OtpCode otpCode = new OtpCode();
+
+        otpCode.setUser(user);
+        otpCode.setEmail(normalizedEmail);
+
+        //store the hashed otp code into the database
+        otpCode.setCode(HashConfiguration.hash(rawCode));
+
+        //set the expiration time starting when it was created
+        otpCode.setExpiresAt(Instant.now().plus(otpExpiration, ChronoUnit.MINUTES));
+
+        return otpRepo.save(otpCode);
+    }
+
     /**
      * Creates a new OTP for the user, emails it, then deletes every older code for
      * that email. Registration and resend both go through this.
@@ -58,7 +99,7 @@ public class OtpService {
     @Transactional(noRollbackFor = EmailDeliveryException.class)
     public void issueAndSendOtp(User user) {
         if (user == null || user.getEmail() == null) {
-            throw new OtpException("Enter a user with an email");
+            throw new OtpException("User didnt provided an email");
         }
 
         String normalizedEmail = normalizeEmail(user.getEmail());
@@ -69,7 +110,7 @@ public class OtpService {
         try {
             emailService.sendVerificationEmail(normalizedEmail, rawCode, otpExpiration);
         } catch (EmailDeliveryException ex) {
-            // the code never reached the user, make sure it cannot be used
+            //if the code never reached the user, make sure it cannot be used
             savedOtp.setUsed(true);
             otpRepo.save(savedOtp);
             throw ex;
@@ -178,61 +219,5 @@ public class OtpService {
         });
 
         issueAndSendOtp(user);
-    }
-
-    public void verifyOtp(String rawOtp) {
-        if (rawOtp == null || rawOtp.trim().isEmpty()) {
-            throw new OtpException("Provide a otp code");
-        }
-
-        String otpHash = HashConfiguration.hash(normalizeCode(rawOtp));
-        OtpCode oldOtp = otpRepo.findByCode(otpHash)
-            .orElseThrow(() -> new OtpException("Otp not found or expired"));
-
-        if (oldOtp.isUsed()) {
-            throw new OtpException("Otp is used, create a new one");
-        }
-        if (oldOtp.getExpiresAt().compareTo(Instant.now()) < 0) {
-            otpRepo.delete(oldOtp);
-            throw new OtpException("Otp expired, create a new one");
-        }
-
-        oldOtp.setUsed(true);
-        otpRepo.save(oldOtp);
-    }
-
-    private OtpCode createOtp(User user, String normalizedEmail, String rawCode) {
-        OtpCode otpCode = new OtpCode();
-
-        otpCode.setUser(user);
-        otpCode.setEmail(normalizedEmail);
-
-        //store the hashed otp code into the database
-        otpCode.setCode(HashConfiguration.hash(rawCode));
-
-        //set the expiration time starting when it was created
-        otpCode.setExpiresAt(Instant.now().plus(otpExpiration, ChronoUnit.MINUTES));
-
-        return otpRepo.save(otpCode);
-    }
-
-    private String generateRawCode() {
-        StringBuilder code = new StringBuilder(otpLength);
-
-        for (int i = 0; i < otpLength; i++) {
-            int randomIndex = secureRandom.nextInt(otpSecret.length());
-
-            code.append(otpSecret.charAt(randomIndex));
-        }
-
-        return code.toString();
-    }
-
-    private String normalizeEmail(String email) {
-        return email.trim().toLowerCase(Locale.ROOT);
-    }
-
-    private String normalizeCode(String code) {
-        return code.trim().toUpperCase(Locale.ROOT);
     }
 }

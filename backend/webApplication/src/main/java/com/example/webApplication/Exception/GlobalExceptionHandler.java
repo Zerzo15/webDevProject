@@ -63,6 +63,16 @@ public class GlobalExceptionHandler {
         return createErrorResponse(HttpStatus.SERVICE_UNAVAILABLE, "Email delivery failed", ex.getMessage());
     }
 
+    @ExceptionHandler(InvalidOrderTransitionException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidTransition(InvalidOrderTransitionException ex) {
+        return createErrorResponse(HttpStatus.CONFLICT, "Invalid order transition", ex.getMessage());
+    }
+
+    @ExceptionHandler(OrderTransitionForbiddenException.class)
+    public ResponseEntity<ErrorResponse> handleForbidden(OrderTransitionForbiddenException ex) {
+        return createErrorResponse(HttpStatus.FORBIDDEN, "Order transition not allowed", ex.getMessage());
+    }
+
     private ResponseEntity<ErrorResponse> createErrorResponse(HttpStatus status, String error, String message) {
         ErrorResponse errorResponse = new ErrorResponse(
                 Timestamp.valueOf(LocalDateTime.now()),
