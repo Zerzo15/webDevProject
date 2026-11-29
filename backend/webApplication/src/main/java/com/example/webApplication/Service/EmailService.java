@@ -1,5 +1,6 @@
 package com.example.webApplication.Service;
 
+import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
 
 import org.slf4j.Logger;
@@ -26,45 +27,36 @@ public class EmailService {
 
     private final JavaMailSender mailSender;
     private final String mailFrom;
-    private final String resendApiKey;
 
     public EmailService(
             JavaMailSender mailSender,
-            @Value("${app.mail.from:no-reply@localhost}") String mailFrom,
-            @Value("${app.mail.resend-api-key:}") String resendApiKey) {
+            @Value("${app.mail.from}") String mailFrom) {
         this.mailSender = mailSender;
         this.mailFrom = mailFrom;
-        this.resendApiKey = resendApiKey;
     }
 
     public void sendVerificationEmail(String toEmail, String otpCode, int expiryMinutes) {
-        // no credentials configured yet -> print the code so local dev can still verify
-        if (resendApiKey == null || resendApiKey.isBlank()) {
-            logger.warn("[DEV FALLBACK] RESEND_API_KEY not configured. OTP for {}: {} (expires in {} min)",
-                toEmail, otpCode, expiryMinutes);
-            return;
-        }
-
         try {
             MimeMessage mimeMessage = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, StandardCharsets.UTF_8.name());
 
+            String subject = "Verify your email for WELO account";
+            String htmlContent = "<h1>Welcome to WELO!</h1>" +
+                "<p>Thank you for registering. Please use the following code to verify your email address:</p>" +
+                "<h2><strong>" + otpCode + "</strong></h2>" +
+                "<p>This code will expire in " + expiryMinutes + " minutes.</p>" +
+                "<p>If you did not register, please ignore this email.</p>";
+
+            helper.setText(htmlContent, true);
             helper.setTo(toEmail);
             helper.setFrom(mailFrom, "WELO");
-            helper.setSubject("Your WELO verification code");
-            helper.setText(buildBody(otpCode, expiryMinutes), false);
+            helper.setSubject(subject);
 
             mailSender.send(mimeMessage);
             logger.info("Verification email sent to {}", toEmail);
-        } catch (MessagingException | MailException | java.io.UnsupportedEncodingException e) {
+        } catch (MessagingException | MailException | UnsupportedEncodingException e) {
             logger.error("Failed to send verification email to {}: {}", toEmail, e.getMessage());
             throw new EmailDeliveryException("Failed to send verification email. Please request a new code.", e);
         }
-    }
-
-    private String buildBody(String otpCode, int expiryMinutes) {
-        return "Your WELO verification code is: " + otpCode
-            + "\n\nIt expires in " + expiryMinutes + " minutes."
-            + "\n\nIf you did not create a WELO account, you can ignore this email.";
     }
 }

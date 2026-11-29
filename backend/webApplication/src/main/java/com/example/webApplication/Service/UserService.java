@@ -87,6 +87,9 @@ public class UserService {
 
         user.setPasswordHash(passwordEncoder.encode(password));
 
+        //just to make sure newly created account
+        //go and verify their account
+        //newly created User entity already configure this false by default
         user.setEmailVerified(false);
         user.setCreatedAt(Instant.now());
 

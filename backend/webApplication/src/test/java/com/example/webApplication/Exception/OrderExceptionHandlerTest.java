@@ -30,7 +30,7 @@ class OrderExceptionHandlerTest {
     }
 
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new FailingController())
-        .setControllerAdvice(new GlobalExceptionHandler(), new OrderExceptionHandler())
+        .setControllerAdvice(new GlobalExceptionHandler())
         .build();
 
     @Test
