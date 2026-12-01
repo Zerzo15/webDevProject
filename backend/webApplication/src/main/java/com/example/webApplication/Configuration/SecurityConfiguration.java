@@ -14,7 +14,11 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 
+import com.example.webApplication.Filter.CrsfCookieFilter;
 import com.example.webApplication.Filter.JWTFilter;
 
 @Configuration
@@ -34,7 +38,17 @@ public class SecurityConfiguration {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity httpSecurity) throws Exception {
-        httpSecurity.csrf(csrf -> csrf.disable());
+
+        CsrfTokenRequestAttributeHandler requestHandler = new CsrfTokenRequestAttributeHandler();
+        requestHandler.setCsrfRequestAttributeName(null);  
+
+        httpSecurity.csrf(csrf -> csrf
+            .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
+            .csrfTokenRequestHandler(requestHandler)
+
+            //ignoring these api because it required no session xsrf-token
+            .ignoringRequestMatchers("/api/user/login", "/api/user/register", "/api/user/verify-email", "/api/user/resend-verification")
+        );
 
         httpSecurity.sessionManagement(session -> session
             .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
@@ -59,8 +73,8 @@ public class SecurityConfiguration {
             .anyRequest().authenticated()
         );
 
-
         httpSecurity.addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
+        httpSecurity.addFilterAfter(new CrsfCookieFilter(), CsrfFilter.class);
 
         return httpSecurity.build();
     }

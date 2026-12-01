@@ -50,4 +50,18 @@ public abstract class Auditable {
     public void setDeletedAt(Instant deletedAt) { this.deletedAt = deletedAt; }
     public String getDeletedBy() { return deletedBy; }
     public void setDeletedBy(String deletedBy) { this.deletedBy = deletedBy; }
+
+    public void softDelete(String deletedBy) {
+        this.deletedAt = Instant.now();
+        this.deletedBy = deletedBy;
+    }
+
+    public void restore() {
+        this.deletedAt = null;
+        this.deletedBy = null;
+    }
+
+    public boolean isDeleted() {
+        return this.deletedAt != null;
+    }
 }
