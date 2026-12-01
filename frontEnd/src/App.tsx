@@ -1,16 +1,66 @@
+import { useState } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { ErrorBoundary } from './components/ui/ErrorBoundary';
+import { AppShell } from './components/layout/AppShell';
+import { AdminLayout } from './components/layout/AdminLayout';
+import { Button } from './components/ui/Button';
+import { Input, Select, Checkbox } from './components/ui/FormControls';
+import { Badge, EmptyState, Skeleton, Spinner, Toast } from './components/ui/Feedback';
+import { ConfirmDialog } from './components/ui/Modal';
 
-function Home() {
-  return <div className="p-6 text-2xl font-bold">WELO Storefront</div>;
+function ComponentShowcase() {
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  return (
+    <div className="max-w-4xl mx-auto p-6 space-y-6">
+      <h1 className="text-2xl font-bold">WELO UI Kit (D2-2)</h1>
+      <div className="flex flex-wrap gap-3 items-center">
+        <Button onClick={() => { setToastMsg('Đã lưu thành công!'); setTimeout(() => setToastMsg(null), 2000); }}>Primary & Toast</Button>
+        <Button variant="secondary">Secondary</Button>
+        <Button variant="danger" onClick={() => setConfirmOpen(true)}>Confirm Dialog</Button>
+        <Badge color="green">ACTIVE</Badge>
+        <Badge color="red">LOCKED</Badge>
+        <Spinner />
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <Input label="Tên sản phẩm" placeholder="Áo thun Airism" error="Ví dụ lỗi inline" />
+        <Select label="Danh mục">
+          <option>Nam</option>
+          <option>Nữ</option>
+        </Select>
+      </div>
+      <Checkbox label="Đang hoạt động" defaultChecked />
+      <Skeleton className="h-12 w-full" />
+      <EmptyState title="Chưa có dữ liệu" description="Thử xóa bộ lọc hoặc tạo mục mới." actionLabel="Tạo mới" onAction={() => {}} />
+      <ConfirmDialog
+        open={confirmOpen}
+        onClose={() => setConfirmOpen(false)}
+        onConfirm={() => setConfirmOpen(false)}
+        title="Xác nhận xóa?"
+        message="Hành động này sẽ chuyển mục vào thùng rác."
+      />
+      <Toast message={toastMsg} />
+    </div>
+  );
 }
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/login" element={<div className="p-6">Login Page</div>} />
-      </Routes>
-    </BrowserRouter>
+    <ErrorBoundary>
+      <BrowserRouter>
+        <Routes>
+          <Route element={<AppShell />}>
+            <Route path="/" element={<ComponentShowcase />} />
+            <Route path="/products" element={<div className="p-6">Danh sách sản phẩm</div>} />
+            <Route path="/login" element={<div className="p-6">Đăng nhập</div>} />
+            <Route path="/cart" element={<div className="p-6">Giỏ hàng</div>} />
+            <Route path="/admin" element={<AdminLayout />}>
+              <Route path="categories" element={<div className="font-bold">Quản trị Danh mục</div>} />
+            </Route>
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </ErrorBoundary>
   );
 }
