@@ -73,6 +73,11 @@ public class GlobalExceptionHandler {
         return createErrorResponse(HttpStatus.FORBIDDEN, "Order transition not allowed", ex.getMessage());
     }
 
+    @ExceptionHandler(InsufficientStockException.class)
+    public ResponseEntity<ErrorResponse> handleInsufficientStock(InsufficientStockException ex) {
+        return createErrorResponse(HttpStatus.CONFLICT, "Insufficient stock", ex.getMessage());
+    }
+
     private ResponseEntity<ErrorResponse> createErrorResponse(HttpStatus status, String error, String message) {
         ErrorResponse errorResponse = new ErrorResponse(
                 Timestamp.valueOf(LocalDateTime.now()),
