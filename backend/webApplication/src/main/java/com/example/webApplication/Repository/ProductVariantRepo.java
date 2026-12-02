@@ -1,0 +1,42 @@
+package com.example.webApplication.Repository;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import com.example.webApplication.Entity.ProductVariant;
+
+/**
+ * Cac cau UPDATE doi ton kho. Cau UPDATE viet tay khong tu tang @Version,
+ * nen moi cau phai tu cong version.
+ *
+ * flushAutomatically: ghi cac thay doi dang cho xuong database truoc khi UPDATE.
+ */
+public interface ProductVariantRepo extends JpaRepository<ProductVariant, Long> {
+
+    /** Kiem tra va tru trong CUNG mot cau lenh. Tra ve 0 neu khong du hang hoac khong co bien the. */
+    @Modifying(flushAutomatically = true)
+    @Query("""
+        update ProductVariant v
+        set v.stockQuantity = v.stockQuantity - :quantity, v.version = v.version + 1
+        where v.id = :id and v.stockQuantity >= :quantity
+        """)
+    int decreaseStock(@Param("id") long id, @Param("quantity") int quantity);
+
+    @Modifying(flushAutomatically = true)
+    @Query("""
+        update ProductVariant v
+        set v.stockQuantity = v.stockQuantity + :quantity, v.version = v.version + 1
+        where v.id = :id
+        """)
+    int increaseStock(@Param("id") long id, @Param("quantity") int quantity);
+
+    @Modifying(flushAutomatically = true)
+    @Query("""
+        update ProductVariant v
+        set v.stockQuantity = :quantity, v.version = v.version + 1
+        where v.id = :id
+        """)
+    int setStock(@Param("id") long id, @Param("quantity") int quantity);
+}
