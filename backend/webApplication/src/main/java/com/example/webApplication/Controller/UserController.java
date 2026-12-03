@@ -1,22 +1,28 @@
 package com.example.webApplication.Controller;
 
+import java.util.Map;
+
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.Map;
-
+import com.example.webApplication.Dto.ChangePasswordRequest;
 import com.example.webApplication.Dto.LoginRequest;
+import com.example.webApplication.Dto.ProfileResponse;
 import com.example.webApplication.Dto.RefreshTokenRequest;
 import com.example.webApplication.Dto.RegisterRequest;
 import com.example.webApplication.Dto.ResendVerificationRequest;
 import com.example.webApplication.Dto.TokenRespond;
+import com.example.webApplication.Dto.UpdateProfileRequest;
 import com.example.webApplication.Dto.UserDto;
 import com.example.webApplication.Dto.VerifyEmailRequest;
 import com.example.webApplication.Service.OtpService;
@@ -92,6 +98,28 @@ public class UserController {
         return ResponseEntity.noContent()
             .header(HttpHeaders.SET_COOKIE, clearCookie.toString())
             .build();
+    }
+
+    @GetMapping("/me")
+    public ResponseEntity<ProfileResponse> getCurrentProfile(Authentication authentication) {
+        return ResponseEntity.ok(userService.getCurrentProfile(authentication.getName()));
+    }
+
+    @PatchMapping("/me")
+    public ResponseEntity<ProfileResponse> updateCurrentProfile(
+            Authentication authentication,
+            @RequestBody UpdateProfileRequest request) {
+        return ResponseEntity.ok(
+            userService.updateCurrentProfile(authentication.getName(), request)
+        );
+    }
+
+    @PostMapping("/me/change-password")
+    public ResponseEntity<Void> changePassword(
+            Authentication authentication,
+            @RequestBody ChangePasswordRequest request) {
+        userService.changePassword(authentication.getName(), request);
+        return ResponseEntity.noContent().build();
     }
 
     private ResponseCookie refreshCookie(String token) {

@@ -11,6 +11,9 @@ public interface UserRepo extends JpaRepository<User, Long>{
 
     boolean existsByPhone(String phone);
 
+    //check if the phone number is already used by some one else
+    boolean existsByPhoneAndIdNot(String phone, Long id);
+
     Optional<User> findById(Long id);
 
     Optional<User> findByEmail(String email);
