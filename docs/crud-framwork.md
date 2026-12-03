@@ -1,0 +1,7 @@
+- Every soft-deletable entity extends Auditable.
+- Normal delete sets deleted_at and deleted_by.
+- Normal queries exclude deleted rows.
+- Restore clears deleted_at and deleted_by.
+- Purge is a separate explicit operation.
+- Feature owners implement their own repository/service/controller endpoints.
+- Purge must be protected by the appropriate role.
