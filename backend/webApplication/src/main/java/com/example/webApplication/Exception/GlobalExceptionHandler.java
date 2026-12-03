@@ -28,6 +28,16 @@ public class GlobalExceptionHandler {
         return createErrorResponse(HttpStatus.BAD_REQUEST, "Invalid page request", ex.getMessage());
     }
 
+    @ExceptionHandler(InvalidProfileException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidProfileException(InvalidProfileException ex) {
+        return createErrorResponse(HttpStatus.BAD_REQUEST, "Invalid profile", ex.getMessage());
+    }
+
+    @ExceptionHandler(InvalidPasswordChangeException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidPasswordChangeException(InvalidPasswordChangeException ex) {
+        return createErrorResponse(HttpStatus.BAD_REQUEST, "Invalid password change", ex.getMessage());
+    }
+
     @ExceptionHandler(UserAlreadyExistsException.class)
     public ResponseEntity<ErrorResponse> handleUserAlreadyExistsException(UserAlreadyExistsException ex) {
         return createErrorResponse(HttpStatus.CONFLICT, "User already exists", ex.getMessage());

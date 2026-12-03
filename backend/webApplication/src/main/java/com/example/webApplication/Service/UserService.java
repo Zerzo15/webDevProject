@@ -9,12 +9,17 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import com.example.webApplication.Dto.ChangePasswordRequest;
 import com.example.webApplication.Dto.LoginRequest;
+import com.example.webApplication.Dto.ProfileResponse;
 import com.example.webApplication.Dto.RegisterRequest;
 import com.example.webApplication.Dto.TokenRespond;
+import com.example.webApplication.Dto.UpdateProfileRequest;
 import com.example.webApplication.Dto.UserDto;
 import com.example.webApplication.Entity.User;
 import com.example.webApplication.Exception.EmailNotVerifyException;
+import com.example.webApplication.Exception.InvalidPasswordChangeException;
+import com.example.webApplication.Exception.InvalidProfileException;
 import com.example.webApplication.Exception.InvalidRegistrationException;
 import com.example.webApplication.Exception.ResourceNotFoundException;
 import com.example.webApplication.Exception.UserAlreadyExistsException;
@@ -118,8 +123,7 @@ public class UserService {
         //the username is actually user's email 
         String username = userDetails.getUsername();
 
-        User user = userRepo.findByEmail(username)
-            .orElseThrow(() -> new ResourceNotFoundException("username"));
+        User user = findByEmail(username);
 
         if (!user.isEmailVerified()) {
             throw new EmailNotVerifyException("Verify your email");
@@ -133,5 +137,111 @@ public class UserService {
         String refreshToken = refreshService.createToken(username);
         
         return new TokenRespond(acessToken, refreshToken);
+    }
+
+    public ProfileResponse getCurrentProfile(String email) {
+        User user = findByEmail(email);
+            
+        return toProfileResponse(user);
+    }
+
+    public ProfileResponse updateCurrentProfile(String email, UpdateProfileRequest request) {
+        if (request == null) {
+            throw new InvalidProfileException("Profile request is required");
+        }
+
+        User user = findByEmail(email);
+        String phone = normalizePhone(request.phone());
+
+        if (phone == null) {
+            throw new InvalidProfileException("Provide a valid phone number");
+        }
+
+        if (userRepo.existsByPhoneAndIdNot(phone, user.getId())) {
+            throw new UserAlreadyExistsException("Phone number is already in use");
+        }
+
+        String fullName = request.fullName() == null
+            ? null
+            : request.fullName().trim();
+        if (fullName != null && fullName.length() > 100) {
+            throw new InvalidProfileException("Full name must be at most 100 characters");
+        }
+
+        user.setPhone(phone);
+        user.setFullName(fullName == null || fullName.isBlank() ? null : fullName);
+        return toProfileResponse(userRepo.save(user));
+    }
+
+    public void changePassword(String email, ChangePasswordRequest request) {
+        if (request == null
+                || isBlank(request.currentPassword())
+                || isBlank(request.newPassword())
+                || isBlank(request.confirmNewPassword())) {
+            throw new InvalidPasswordChangeException("All password fields are required");
+        }
+
+        if (!request.newPassword().equals(request.confirmNewPassword())) {
+            throw new InvalidPasswordChangeException("New passwords do not match");
+        }
+
+        if (request.newPassword().length() <= 8) {
+            throw new InvalidPasswordChangeException(
+                "Password must be longer than 8 characters"
+            );
+        }
+
+        User user = findByEmail(email);
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+            throw new InvalidPasswordChangeException("Current password is incorrect");
+        }
+
+        if (passwordEncoder.matches(request.newPassword(), user.getPasswordHash())) {
+            throw new InvalidPasswordChangeException(
+                "New password must be different from the current password"
+            );
+        }
+
+        user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        userRepo.save(user);
+
+        // Force all previously issued refresh-token sessions to authenticate again.
+        refreshService.revokeAllByUser(user.getId());
+    }
+
+    //create a user checking template 
+    //just use this, doesnt need to call findByEmail 
+    //by userRepo and check exception again
+    private User findByEmail(String email) {
+        if (email == null || email.isBlank()) {
+            throw new ResourceNotFoundException("Authenticated user");
+        }
+        return userRepo.findByEmail(email.trim().toLowerCase(Locale.ROOT))
+            .orElseThrow(() -> new ResourceNotFoundException("Authenticated user"));
+    }
+
+    private ProfileResponse toProfileResponse(User user) {
+        return new ProfileResponse(
+            user.getId(),
+            user.getEmail(),
+            user.getPhone(),
+            user.getFullName(),
+            user.getRole(),
+            user.getAccountStatus(),
+            user.isEmailVerified(),
+            user.getCreatedAt()
+        );
+    }
+
+    private String normalizePhone(String phone) {
+        if (phone == null || phone.isBlank()) {
+            return null;
+        }
+        String cleanPhone = phone.replaceAll("[\\s\\-]", "");
+        return cleanPhone.matches("^\\+?[0-9]{9,15}$") ? cleanPhone : null;
+    }
+
+    private boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 }
