@@ -1,14 +1,31 @@
-import axios from 'axios';
+import axios, {
+  type AxiosError,
+  type InternalAxiosRequestConfig,
+} from 'axios';
+
+export type ApiErrorBody = {
+  timestamp?: string;
+  status?: string;
+  error?: string;
+  message?: string;
+};
+
+export type TokenResponse = {
+  accessToken: string;
+};
+
+type RetriableRequestConfig = InternalAxiosRequestConfig & {
+  _retry?: boolean;
+};
 
 let accessToken: string | null = null;
+let refreshPromise: Promise<string> | null = null;
 
-// The refresh token is HttpOnly and must never be read by JavaScript.
-// The optional second argument is retained temporarily so existing login
-// callers do not need to change in the same small patch.
-export const setTokens = (access: string | null, _refresh?: string | null) => {
-  void _refresh;
-  accessToken = access;
+export const setAccessToken = (token: string | null): void => {
+  accessToken = token;
 };
+
+export const getAccessToken = (): string | null => accessToken;
 
 const axiosClient = axios.create({
   baseURL: '/api',
@@ -16,46 +33,88 @@ const axiosClient = axios.create({
   headers: { 'Content-Type': 'application/json' },
 });
 
-axiosClient.interceptors.request.use((config) => {
+const refreshClient = axios.create({
+  baseURL: '/api',
+  withCredentials: true,
+  headers: { 'Content-Type': 'application/json' },
+});
+
+const readXsrfToken = (): string | undefined => {
+  if (typeof document === 'undefined') return undefined;
+
+  const cookie = document.cookie
+    .split('; ')
+    .find((row) => row.startsWith('XSRF-TOKEN='))
+    ?.slice('XSRF-TOKEN='.length);
+
+  return cookie ? decodeURIComponent(cookie) : undefined;
+};
+
+const addRequestHeaders = (config: InternalAxiosRequestConfig) => {
   if (accessToken) {
     config.headers.Authorization = `Bearer ${accessToken}`;
   }
-  const xsrf = document.cookie
-    .split('; ')
-    .find((row) => row.startsWith('XSRF-TOKEN='))
-    ?.split('=')[1];
-  if (xsrf) {
-    config.headers['X-XSRF-TOKEN'] = decodeURIComponent(xsrf);
+
+  const xsrfToken = readXsrfToken();
+  if (xsrfToken) {
+    config.headers['X-XSRF-TOKEN'] = xsrfToken;
   }
+
   return config;
-});
+};
+
+axiosClient.interceptors.request.use(addRequestHeaders);
+refreshClient.interceptors.request.use(addRequestHeaders);
+
+const refreshAccessToken = async (): Promise<string> => {
+  if (!refreshPromise) {
+    refreshPromise = refreshClient
+      .post<TokenResponse>('/user/refresh-token')
+      .then(({ data }) => {
+        if (!data.accessToken) {
+          throw new Error('Refresh response did not contain an access token');
+        }
+        setAccessToken(data.accessToken);
+        return data.accessToken;
+      })
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+
+  return refreshPromise;
+};
+
+const shouldSkipRefresh = (url: string | undefined): boolean =>
+  ['/user/login', '/user/register', '/user/verify-email', '/user/resend-verification', '/user/refresh-token', '/user/logout']
+    .some((path) => url?.includes(path));
 
 axiosClient.interceptors.response.use(
-  (res) => res,
-  async (error) => {
-    const original = error.config;
-    if (error.response?.status === 401 && !original._retry) {
-      original._retry = true;
-      try {
-        // Use the plain Axios client so a failed refresh does not recursively
-        // trigger this same response interceptor. The browser sends the
-        // HttpOnly refresh_token cookie because withCredentials is enabled.
-        const { data } = await axios.post(
-          '/api/user/refresh-token',
-          undefined,
-          { withCredentials: true },
-        );
-        setTokens(data.accessToken);
-        original.headers.Authorization = `Bearer ${data.accessToken}`;
-        return axiosClient(original);
-      } catch (err) {
-        setTokens(null);
-        window.location.href = '/login';
-        return Promise.reject(err);
-      }
+  (response) => response,
+  async (error: AxiosError<ApiErrorBody>) => {
+    const original = error.config as RetriableRequestConfig | undefined;
+    if (
+      error.response?.status !== 401
+      || !original
+      || original._retry
+      || shouldSkipRefresh(original.url)
+    ) {
+      return Promise.reject(error);
     }
-    return Promise.reject(error);
-  }
+
+    original._retry = true;
+    try {
+      const token = await refreshAccessToken();
+      original.headers.Authorization = `Bearer ${token}`;
+      return axiosClient(original);
+    } catch (refreshError) {
+      setAccessToken(null);
+      if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
+        window.location.assign('/login');
+      }
+      return Promise.reject(refreshError);
+    }
+  },
 );
 
 export default axiosClient;
