@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -91,6 +92,22 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(InsufficientStockException.class)
     public ResponseEntity<ErrorResponse> handleInsufficientStock(InsufficientStockException ex) {
         return createErrorResponse(HttpStatus.CONFLICT, "Insufficient stock", ex.getMessage());
+    }
+
+    @ExceptionHandler(InvalidCartRequestException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidCartRequest(InvalidCartRequestException ex) {
+        return createErrorResponse(HttpStatus.BAD_REQUEST, "Invalid cart request", ex.getMessage());
+    }
+
+    @ExceptionHandler(ProductUnavailableException.class)
+    public ResponseEntity<ErrorResponse> handleProductUnavailable(ProductUnavailableException ex) {
+        return createErrorResponse(HttpStatus.CONFLICT, "Product unavailable", ex.getMessage());
+    }
+
+    // Neu thieu, handler Exception chung se bien loi sai vai tro cua @PreAuthorize thanh 500
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException ex) {
+        return createErrorResponse(HttpStatus.FORBIDDEN, "Access denied", "You do not have permission");
     }
 
     private ResponseEntity<ErrorResponse> createErrorResponse(HttpStatus status, String error, String message) {
