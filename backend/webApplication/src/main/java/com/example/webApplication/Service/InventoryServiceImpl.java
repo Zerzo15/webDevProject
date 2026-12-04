@@ -1,5 +1,6 @@
 package com.example.webApplication.Service;
 
+import org.hibernate.Hibernate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -60,9 +61,14 @@ public class InventoryServiceImpl implements InventoryService {
     /**
      * Cau UPDATE di thang xuong database, doi tuong da tai truoc do van giu so cu.
      * Chi nap lai dung bien the nay; khong clear() vi se lam roi ca don hang cua nguoi goi.
+     * Chua tai thi khong co so cu de lam moi. Khong duoc nap trong truong hop do: san pham
+     * da xoa mem bi @SQLRestriction an, keo theo khong nap duoc bien the va rollback ca UPDATE.
      */
     private void reload(long variantId) {
-        entityManager.refresh(entityManager.getReference(ProductVariant.class, variantId));
+        ProductVariant variant = entityManager.getReference(ProductVariant.class, variantId);
+        if (Hibernate.isInitialized(variant)) {
+            entityManager.refresh(variant);
+        }
     }
 
     private void requireExists(long variantId) {

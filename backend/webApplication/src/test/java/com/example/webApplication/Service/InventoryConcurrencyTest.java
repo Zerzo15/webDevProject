@@ -18,6 +18,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -40,6 +41,7 @@ class InventoryConcurrencyTest {
     @Autowired private ProductRepo productRepo;
     @Autowired private ProductVariantRepo variantRepo;
     @Autowired private PlatformTransactionManager transactionManager;
+    @Autowired private JdbcTemplate jdbc;
 
     private Product product;
     private long variantId;
@@ -148,6 +150,22 @@ class InventoryConcurrencyTest {
             inventory.decrease(variantId, 2);
             assertEquals(3, loaded.getStockQuantity());
         });
+    }
+
+    /** Huy don co san pham da xoa mem van phai tra duoc kho. */
+    @Test
+    void restoreWorksWhenProductIsSoftDeleted() {
+        jdbc.update("update products set deleted_at = now(6) where id = ?", product.getId());
+        try {
+            inventory.restore(variantId, 2);
+
+            // Doc bang SQL: findById khong thay bien the cua san pham da xoa mem
+            assertEquals(7, jdbc.queryForObject(
+                "select stock_quantity from product_variants where id = ?", Integer.class, variantId));
+        } finally {
+            // Bo xoa mem de cleanUp xoa duoc binh thuong
+            jdbc.update("update products set deleted_at = null where id = ?", product.getId());
+        }
     }
 
     private ProductVariant current() {
