@@ -3,10 +3,14 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { AppShell } from './components/layout/AppShell';
 import { AdminLayout } from './components/layout/AdminLayout';
+import { AuthProvider } from './auth/AuthProvider';
+import { RequireAuth } from './auth/RequireAuth';
 import { Button } from './components/ui/Button';
 import { Input, Select, Checkbox } from './components/ui/FormControls';
 import { Badge, EmptyState, Skeleton, Spinner, Toast } from './components/ui/Feedback';
 import { ConfirmDialog } from './components/ui/Modal';
+import { LoginPage } from './pages/LoginPage';
+import { NotFoundPage } from './pages/NotFoundPage';
 
 function ComponentShowcase() {
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -49,17 +53,24 @@ export default function App() {
   return (
     <ErrorBoundary>
       <BrowserRouter>
-        <Routes>
-          <Route element={<AppShell />}>
-            <Route path="/" element={<ComponentShowcase />} />
-            <Route path="/products" element={<div className="p-6">Danh sách sản phẩm</div>} />
-            <Route path="/login" element={<div className="p-6">Đăng nhập</div>} />
-            <Route path="/cart" element={<div className="p-6">Giỏ hàng</div>} />
-            <Route path="/admin" element={<AdminLayout />}>
-              <Route path="categories" element={<div className="font-bold">Quản trị Danh mục</div>} />
+        <AuthProvider>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route element={<RequireAuth />}>
+              <Route element={<AppShell />}>
+                <Route path="/" element={<ComponentShowcase />} />
+                <Route path="/products" element={<div className="p-6">Danh sách sản phẩm</div>} />
+                <Route path="/cart" element={<div className="p-6">Giỏ hàng</div>} />
+                <Route element={<RequireAuth allowedRoles={['ADMIN']} />}>
+                  <Route path="/admin" element={<AdminLayout />}>
+                    <Route path="categories" element={<div className="font-bold">Quản trị Danh mục</div>} />
+                  </Route>
+                </Route>
+              </Route>
             </Route>
-          </Route>
-        </Routes>
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </AuthProvider>
       </BrowserRouter>
     </ErrorBoundary>
   );
