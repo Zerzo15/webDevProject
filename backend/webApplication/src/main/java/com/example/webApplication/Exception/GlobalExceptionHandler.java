@@ -43,6 +43,11 @@ public class GlobalExceptionHandler {
         return createErrorResponse(HttpStatus.CONFLICT, "User already exists", ex.getMessage());
     }
 
+    @ExceptionHandler(UserAdminException.class)
+    public ResponseEntity<ErrorResponse> handleUserAdminException(UserAdminException ex) {
+        return createErrorResponse(HttpStatus.BAD_REQUEST, "Invalid user administration operation", ex.getMessage());
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleException(Exception ex) {
         return createErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred", ex.getMessage());

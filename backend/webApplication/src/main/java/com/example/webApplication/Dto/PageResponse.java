@@ -37,11 +37,13 @@ public record PageResponse<T>(
             throw new IllegalArgumentException("page must not be null");
         }
 
-        long from = page.getTotalElements() == 0
+        boolean empty = page.getTotalElements() == 0 || page.getNumberOfElements() == 0;
+        long from = empty
             ? 0
             : (long) page.getNumber() * page.getSize() + 1;
-        long to = (long) page.getNumber() * page.getSize()
-            + page.getNumberOfElements();
+        long to = empty
+            ? 0
+            : from + page.getNumberOfElements() - 1;
 
         return new PageResponse<>(
             page.getContent(),
