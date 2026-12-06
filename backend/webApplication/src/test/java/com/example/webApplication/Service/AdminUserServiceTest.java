@@ -3,6 +3,7 @@ package com.example.webApplication.Service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
@@ -22,6 +23,7 @@ import com.example.webApplication.Dto.PageResponse;
 import com.example.webApplication.Entity.AccountStatus;
 import com.example.webApplication.Entity.User;
 import com.example.webApplication.Entity.UserRoleStatus;
+import com.example.webApplication.Exception.ResourceNotFoundException;
 import com.example.webApplication.Exception.UserAdminException;
 import com.example.webApplication.Repository.UserRepo;
 
@@ -72,6 +74,28 @@ class AdminUserServiceTest {
         assertThat(response.content()).isEmpty();
         assertThat(response.from()).isZero();
         assertThat(response.to()).isZero();
+    }
+
+    @Test
+    void returnsAnEmptyPageWhenTheRequestedOffsetExceedsIntegerRange() {
+        when(userRepo.findAll()).thenReturn(List.of(onlyAdmin));
+
+        PageResponse<?> response = service.list(
+            null, PageRequest.of(Integer.MAX_VALUE, 20));
+
+        assertThat(response.content()).isEmpty();
+        assertThat(response.from()).isZero();
+        assertThat(response.to()).isZero();
+    }
+
+    @Test
+    void refusesToHardDeleteAnActiveUser() {
+        assertThatThrownBy(() -> service.hardDelete(1L))
+            .isInstanceOf(ResourceNotFoundException.class)
+            .hasMessage("User not found");
+
+        verify(userRepo).findDeletedById(1L);
+        verifyNoInteractions(refreshTokenService);
     }
 
     @Test

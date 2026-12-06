@@ -64,7 +64,8 @@ public class AdminUserService {
                 .filter(user -> matches(user, safeFilter))
                 .toList();
 
-        int start = Math.min((int) pageable.getOffset(), all.size());
+        long offset = pageable.getOffset();
+        int start = offset >= all.size() ? all.size() : (int) offset;
         int end = Math.min(start + pageable.getPageSize(), all.size());
         List<AdminUserResponse> content = all.subList(start, end).stream()
             .map(this::toResponse)
@@ -156,8 +157,7 @@ public class AdminUserService {
 
     @Transactional
     public void hardDelete(Long id) {
-        User user = userRepo.findById(id)
-            .or(() -> userRepo.findDeletedById(id))
+        User user = userRepo.findDeletedById(id)
             .orElseThrow(() -> new ResourceNotFoundException("User not found"));
         protectLastAdmin(user, user.getRole(), AccountStatus.LOCKED);
         refreshTokenService.revokeAllByUser(user.getId());

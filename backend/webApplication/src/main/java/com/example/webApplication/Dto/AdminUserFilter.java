@@ -1,6 +1,7 @@
 package com.example.webApplication.Dto;
 
 import java.time.Instant;
+import java.util.Locale;
 
 import com.example.webApplication.Entity.AccountStatus;
 import com.example.webApplication.Entity.UserRoleStatus;
@@ -15,6 +16,8 @@ public record AdminUserFilter(
     boolean deletedOnly
 ) {
     public String normalizedKeyword() {
-        return keyword == null || keyword.isBlank() ? null : keyword.trim().toLowerCase();
+        return keyword == null || keyword.isBlank()
+            ? null
+            : keyword.trim().toLowerCase(Locale.ROOT);
     }
 }
