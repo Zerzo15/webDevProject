@@ -17,8 +17,8 @@ import com.example.webApplication.Exception.InvalidCartRequestException;
 import com.example.webApplication.Exception.ProductUnavailableException;
 import com.example.webApplication.Exception.ResourceNotFoundException;
 import com.example.webApplication.Repository.CartItemRepo;
-import com.example.webApplication.Repository.CartLineView;
-import com.example.webApplication.Repository.CartProductView;
+import com.example.webApplication.Dto.CartLineRow;
+import com.example.webApplication.Dto.CartProductRow;
 import com.example.webApplication.Repository.CartRepo;
 import com.example.webApplication.Repository.ProductVariantRepo;
 import com.example.webApplication.Repository.UserRepo;
@@ -57,7 +57,7 @@ public class CartService {
         int added = requirePositive(quantity);
         User user = currentUser(email);
 
-        CartProductView product = productOf(variantId);
+        CartProductRow product = productOf(variantId);
         requireOnSale(product);
 
         Cart cart = cartRepo.findByUser_Id(user.getId()).orElseGet(() -> createCart(user));
@@ -82,7 +82,7 @@ public class CartService {
         CartItem item = ownItem(itemId, user);
 
         if (requested > item.getQuantity()) {
-            CartProductView product = productOf(item.getProductVariant().getId());
+            CartProductRow product = productOf(item.getProductVariant().getId());
             requireOnSale(product);
             if (requested > product.getStock()) {
                 throw new InsufficientStockException(product.getVariantId(), requested);
@@ -119,7 +119,7 @@ public class CartService {
         return cartRepo.save(cart);
     }
 
-    private CartProductView productOf(long variantId) {
+    private CartProductRow productOf(long variantId) {
         return itemRepo.findProductByVariantId(variantId)
             .orElseThrow(() -> new ResourceNotFoundException("Product variant " + variantId + " not found"));
     }
@@ -139,7 +139,7 @@ public class CartService {
         return quantity;
     }
 
-    private static void requireOnSale(CartProductView product) {
+    private static void requireOnSale(CartProductRow product) {
         if (product.getOnSale() == 0) {
             throw new ProductUnavailableException(product.getVariantId());
         }
@@ -161,7 +161,7 @@ public class CartService {
         return new CartResponse(items, subtotal);
     }
 
-    private static CartItemResponse toItemResponse(CartLineView line) {
+    private static CartItemResponse toItemResponse(CartLineRow line) {
         int quantity = line.getQuantity();
         int stock = line.getStock();
 

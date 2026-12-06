@@ -1,9 +1,9 @@
-package com.example.webApplication.Repository;
+package com.example.webApplication.Dto;
 
 import java.math.BigDecimal;
 
 /** Du lieu cua mot bien the ma gio hang can, doc ca khi san pham da xoa mem. */
-public interface CartProductView {
+public interface CartProductRow {
     long getVariantId();
     long getProductId();
     String getProductName();

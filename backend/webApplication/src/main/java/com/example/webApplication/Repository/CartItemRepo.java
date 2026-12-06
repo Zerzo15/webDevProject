@@ -7,6 +7,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import com.example.webApplication.Dto.CartLineRow;
+import com.example.webApplication.Dto.CartProductRow;
 import com.example.webApplication.Entity.CartItem;
 
 /**
@@ -29,14 +31,14 @@ public interface CartItemRepo extends JpaRepository<CartItem, Long> {
         where ci.cart_id = :cartId and ci.deleted_at is null
         order by ci.id
         """)
-    List<CartLineView> findLines(@Param("cartId") long cartId);
+    List<CartLineRow> findLines(@Param("cartId") long cartId);
 
     @Query(nativeQuery = true, value = "select " + PRODUCT_COLUMNS + """
         from product_variants v
         join products p on p.id = v.product_id
         where v.id = :variantId
         """)
-    Optional<CartProductView> findProductByVariantId(@Param("variantId") long variantId);
+    Optional<CartProductRow> findProductByVariantId(@Param("variantId") long variantId);
 
     Optional<CartItem> findByCart_IdAndProductVariant_Id(long cartId, long variantId);
 
