@@ -21,7 +21,6 @@ import com.example.webApplication.Dto.CartLineRow;
 import com.example.webApplication.Dto.CartProductRow;
 import com.example.webApplication.Repository.CartRepo;
 import com.example.webApplication.Repository.ProductVariantRepo;
-import com.example.webApplication.Repository.UserRepo;
 
 /**
  * Gio hang cua nguoi dang dang nhap. Chu gio luon lay tu email trong token,
@@ -34,19 +33,19 @@ public class CartService {
     private final CartRepo cartRepo;
     private final CartItemRepo itemRepo;
     private final ProductVariantRepo variantRepo;
-    private final UserRepo userRepo;
+    private final UserService userService;
 
     public CartService(CartRepo cartRepo, CartItemRepo itemRepo,
-                       ProductVariantRepo variantRepo, UserRepo userRepo) {
+                       ProductVariantRepo variantRepo, UserService userService) {
         this.cartRepo = cartRepo;
         this.itemRepo = itemRepo;
         this.variantRepo = variantRepo;
-        this.userRepo = userRepo;
+        this.userService = userService;
     }
 
     @Transactional(readOnly = true)
     public CartResponse getCart(String email) {
-        return toResponse(currentUser(email));
+        return toResponse(userService.getByEmail(email));
     }
 
     /** Them mon; neu bien the da co trong gio thi cong don. */
@@ -55,7 +54,7 @@ public class CartService {
             throw new InvalidCartRequestException("variantId is required");
         }
         int added = requirePositive(quantity);
-        User user = currentUser(email);
+        User user = userService.getByEmail(email);
 
         CartProductRow product = productOf(variantId);
         requireOnSale(product);
@@ -78,7 +77,7 @@ public class CartService {
     /** Giam luon duoc phep; tang thi phai con ban va du ton. */
     public CartResponse updateItem(String email, long itemId, Integer quantity) {
         int requested = requirePositive(quantity);
-        User user = currentUser(email);
+        User user = userService.getByEmail(email);
         CartItem item = ownItem(itemId, user);
 
         if (requested > item.getQuantity()) {
@@ -95,16 +94,11 @@ public class CartService {
 
     /** Xoa han dong, de them lai cung bien the khong vuong rang buoc UNIQUE. */
     public CartResponse removeItem(String email, long itemId) {
-        User user = currentUser(email);
+        User user = userService.getByEmail(email);
         itemRepo.delete(ownItem(itemId, user));
         itemRepo.flush();
 
         return toResponse(user);
-    }
-
-    private User currentUser(String email) {
-        return userRepo.findByEmail(email)
-            .orElseThrow(() -> new ResourceNotFoundException("User not found"));
     }
 
     /** Mon cua nguoi khac cung tra 404, khong tiet lo la no ton tai. */
