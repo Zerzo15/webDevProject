@@ -10,6 +10,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 
 import com.example.webApplication.Dto.CatalogErrorResponse;
 
@@ -29,6 +31,28 @@ public class CatalogExceptionHandler {
             "Invalid catalog request",
             ex.getMessage(),
             ex.getErrors()
+        ));
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<CatalogErrorResponse> handleUploadTooLarge(MaxUploadSizeExceededException ex) {
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(new CatalogErrorResponse(
+            Timestamp.valueOf(LocalDateTime.now()),
+            String.valueOf(HttpStatus.PAYLOAD_TOO_LARGE.value()),
+            "Upload too large",
+            "Image must be at most 2 MB",
+            Map.of("file", "Image must be at most 2 MB")
+        ));
+    }
+
+    @ExceptionHandler(MultipartException.class)
+    public ResponseEntity<CatalogErrorResponse> handleMultipart(MultipartException ex) {
+        return ResponseEntity.badRequest().body(new CatalogErrorResponse(
+            Timestamp.valueOf(LocalDateTime.now()),
+            String.valueOf(HttpStatus.BAD_REQUEST.value()),
+            "Invalid upload",
+            "The uploaded file could not be read",
+            Map.of("file", "The uploaded file could not be read")
         ));
     }
 

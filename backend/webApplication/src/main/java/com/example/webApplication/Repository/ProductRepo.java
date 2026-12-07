@@ -24,6 +24,10 @@ public interface ProductRepo extends JpaRepository<Product, Long>, JpaSpecificat
 
     long countByCategory_Id(long categoryId);
 
+    /** Counts every row in the category, including soft-deleted products. */
+    @Query(value = "SELECT COUNT(*) FROM products WHERE category_id = :categoryId", nativeQuery = true)
+    long countAllByCategoryIdIncludingDeleted(@Param("categoryId") Long categoryId);
+
     /** Trash listing: soft-deleted rows are hidden by @SQLRestriction, so use native SQL. */
     @Query(value = """
         SELECT * FROM products

@@ -107,9 +107,20 @@ class CategoryServiceTest {
     @Test
     void refusesPermanentDeleteWhileProductsStillReferenceTheCategory() {
         when(categoryRepo.findDeletedById(4L)).thenReturn(Optional.of(category(4L)));
-        when(productRepo.countByCategory_Id(4L)).thenReturn(1L);
+        when(productRepo.countAllByCategoryIdIncludingDeleted(4L)).thenReturn(1L);
 
         assertThatThrownBy(() -> service.purge(4L))
+            .isInstanceOf(CatalogConflictException.class);
+
+        verify(categoryRepo, never()).hardDeleteById(anyLong());
+    }
+
+    @Test
+    void refusesPermanentDeleteWhileOnlyTrashedProductsReferenceTheCategory() {
+        when(categoryRepo.findDeletedById(5L)).thenReturn(Optional.of(category(5L)));
+        when(productRepo.countAllByCategoryIdIncludingDeleted(5L)).thenReturn(2L);
+
+        assertThatThrownBy(() -> service.purge(5L))
             .isInstanceOf(CatalogConflictException.class);
 
         verify(categoryRepo, never()).hardDeleteById(anyLong());

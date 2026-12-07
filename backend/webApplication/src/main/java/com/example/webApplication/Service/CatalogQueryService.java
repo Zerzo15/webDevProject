@@ -1,11 +1,14 @@
 package com.example.webApplication.Service;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -35,6 +38,10 @@ public class CatalogQueryService {
         "createdAt", "updatedAt", "deletedAt"
     );
 
+    /** Public sort names that differ from the JPA attribute names. */
+    private static final Map<String, String> SORT_PROPERTY_ALIASES =
+        Map.of("active", "isActive");
+
     private final ProductRepo productRepo;
     private final ProductMapper productMapper;
 
@@ -44,8 +51,9 @@ public class CatalogQueryService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<ProductResponse> list(ProductFilter filter, Pageable pageable) {
-        assertSortable(pageable.getSort());
+    public PageResponse<ProductResponse> list(ProductFilter filter, Pageable rawPageable) {
+        assertSortable(rawPageable.getSort());
+        Pageable pageable = translateSort(rawPageable);
         ProductFilter safeFilter = filter == null
             ? new ProductFilter(null, null, null, null, null, null, null, null, null, null, null, false)
             : filter;
@@ -92,7 +100,7 @@ public class CatalogQueryService {
         }
         if (filter.active() != null) {
             spec = spec.and((root, query, cb) ->
-                cb.equal(root.get("active"), filter.active()));
+                cb.equal(root.get("isActive"), filter.active()));
         }
         if (filter.tagId() != null) {
             spec = spec.and(tagSpecification(filter.tagId()));
@@ -161,6 +169,20 @@ public class CatalogQueryService {
         Page<ProductResponse> page = new PageImpl<>(
             productMapper.toResponses(all.subList(start, end)), pageable, total);
         return PageResponse.from(page);
+    }
+
+    private Pageable translateSort(Pageable pageable) {
+        Sort sort = pageable.getSort();
+        if (sort == null || sort.isUnsorted()) {
+            return pageable;
+        }
+        List<Sort.Order> orders = new ArrayList<>();
+        for (Sort.Order order : sort) {
+            orders.add(new Sort.Order(
+                order.getDirection(),
+                SORT_PROPERTY_ALIASES.getOrDefault(order.getProperty(), order.getProperty())));
+        }
+        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by(orders));
     }
 
     private void assertSortable(Sort sort) {

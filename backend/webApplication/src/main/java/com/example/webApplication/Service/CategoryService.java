@@ -1,6 +1,7 @@
 package com.example.webApplication.Service;
 
 import java.text.Normalizer;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -11,6 +12,7 @@ import java.util.regex.Pattern;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -40,6 +42,10 @@ public class CategoryService {
     private static final Set<String> SORTABLE_FIELDS = Set.of(
         "id", "name", "slug", "displayOrder", "active", "createdAt", "updatedAt", "deletedAt"
     );
+
+    /** Public sort names that differ from the JPA attribute names. */
+    private static final Map<String, String> SORT_PROPERTY_ALIASES =
+        Map.of("active", "isActive");
     private static final Pattern SLUG_PATTERN = Pattern.compile("^[a-z0-9]+(?:-[a-z0-9]+)*$");
     private static final Pattern HTML_TAG_PATTERN = Pattern.compile("<[^>]*>");
     private static final int MAX_NAME_LENGTH = 100;
@@ -56,8 +62,9 @@ public class CategoryService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<CategoryResponse> list(CategoryFilter filter, Pageable pageable) {
-        assertSortable(pageable.getSort());
+    public PageResponse<CategoryResponse> list(CategoryFilter filter, Pageable rawPageable) {
+        assertSortable(rawPageable.getSort());
+        Pageable pageable = translateSort(rawPageable);
         CategoryFilter safeFilter = filter == null
             ? new CategoryFilter(null, null, null, null, null, null, false)
             : filter;
@@ -124,13 +131,19 @@ public class CategoryService {
         if (categoryRepo.findDeletedById(id).isEmpty()) {
             throw new ResourceNotFoundException("Deleted category not found");
         }
-        if (productRepo.countByCategory_Id(id) > 0) {
+        if (productRepo.countAllByCategoryIdIncludingDeleted(id) > 0) {
             throw new CatalogConflictException(
                 "Cannot permanently delete a category that products still reference; "
                     + "move those products to another category first");
         }
-        if (categoryRepo.hardDeleteById(id) != 1) {
-            throw new ResourceNotFoundException("Deleted category not found");
+        try {
+            if (categoryRepo.hardDeleteById(id) != 1) {
+                throw new ResourceNotFoundException("Deleted category not found");
+            }
+        } catch (DataIntegrityViolationException ex) {
+            throw new CatalogConflictException(
+                "Cannot permanently delete a category that products still reference; "
+                    + "move those products to another category first");
         }
     }
 
@@ -240,7 +253,7 @@ public class CategoryService {
         }
         if (filter.active() != null) {
             spec = spec.and((root, query, cb) ->
-                cb.equal(root.get("active"), filter.active()));
+                cb.equal(root.get("isActive"), filter.active()));
         }
         if (filter.hasProducts() != null) {
             spec = spec.and(hasProductsSpecification(filter.hasProducts()));
@@ -284,6 +297,20 @@ public class CategoryService {
         }
         return categoryRepo.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Category not found"));
+    }
+
+    private Pageable translateSort(Pageable pageable) {
+        Sort sort = pageable.getSort();
+        if (sort == null || sort.isUnsorted()) {
+            return pageable;
+        }
+        List<Sort.Order> orders = new ArrayList<>();
+        for (Sort.Order order : sort) {
+            orders.add(new Sort.Order(
+                order.getDirection(),
+                SORT_PROPERTY_ALIASES.getOrDefault(order.getProperty(), order.getProperty())));
+        }
+        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by(orders));
     }
 
     private void assertSortable(Sort sort) {
