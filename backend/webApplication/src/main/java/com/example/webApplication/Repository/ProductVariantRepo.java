@@ -39,4 +39,10 @@ public interface ProductVariantRepo extends JpaRepository<ProductVariant, Long> 
         where v.id = :id
         """)
     int setStock(@Param("id") long id, @Param("quantity") int quantity);
+
+    java.util.List<ProductVariant> findByProduct_IdOrderBySizeAscColorAsc(long productId);
+
+    java.util.List<ProductVariant> findByProduct_IdIn(java.util.Collection<Long> productIds);
+
+    long countByProduct_Id(long productId);
 }

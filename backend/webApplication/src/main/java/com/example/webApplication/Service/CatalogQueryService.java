@@ -1,0 +1,177 @@
+package com.example.webApplication.Service;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Set;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.example.webApplication.Dto.PageResponse;
+import com.example.webApplication.Dto.ProductFilter;
+import com.example.webApplication.Dto.ProductResponse;
+import com.example.webApplication.Entity.Product;
+import com.example.webApplication.Entity.ProductVariant;
+import com.example.webApplication.Entity.Tag;
+import com.example.webApplication.Exception.InvalidPageRequestException;
+import com.example.webApplication.Mapper.ProductMapper;
+import com.example.webApplication.Repository.ProductRepo;
+
+import jakarta.persistence.criteria.Join;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
+
+/** Read-side product queries: filters, sorting whitelist and pagination. */
+@Service
+public class CatalogQueryService {
+
+    private static final Set<String> SORTABLE_FIELDS = Set.of(
+        "id", "name", "slug", "basePrice", "weightGrams", "active",
+        "createdAt", "updatedAt", "deletedAt"
+    );
+
+    private final ProductRepo productRepo;
+    private final ProductMapper productMapper;
+
+    public CatalogQueryService(ProductRepo productRepo, ProductMapper productMapper) {
+        this.productRepo = productRepo;
+        this.productMapper = productMapper;
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<ProductResponse> list(ProductFilter filter, Pageable pageable) {
+        assertSortable(pageable.getSort());
+        ProductFilter safeFilter = filter == null
+            ? new ProductFilter(null, null, null, null, null, null, null, null, null, null, null, false)
+            : filter;
+
+        if (safeFilter.deletedOnly()) {
+            return listDeleted(safeFilter, pageable);
+        }
+
+        Page<Product> page = productRepo.findAll(buildSpecification(safeFilter), pageable);
+        Page<ProductResponse> mapped = new PageImpl<>(
+            productMapper.toResponses(page.getContent()),
+            pageable,
+            page.getTotalElements()
+        );
+        return PageResponse.from(mapped);
+    }
+
+    private Specification<Product> buildSpecification(ProductFilter filter) {
+        Specification<Product> spec = (root, query, cb) -> cb.conjunction();
+
+        String keyword = filter.normalizedKeyword();
+        if (keyword != null) {
+            String like = "%" + keyword + "%";
+            spec = spec.and((root, query, cb) -> cb.or(
+                cb.like(cb.lower(root.<String>get("name")), like),
+                cb.like(cb.lower(root.<String>get("slug")), like),
+                cb.like(cb.lower(root.<String>get("brand")), like),
+                cb.like(cb.lower(root.<String>get("material")), like)
+            ));
+        }
+        if (filter.categoryId() != null) {
+            spec = spec.and((root, query, cb) ->
+                cb.equal(root.get("category").get("id"), filter.categoryId()));
+        }
+        if (filter.minPrice() != null) {
+            spec = spec.and((root, query, cb) ->
+                cb.greaterThanOrEqualTo(
+                    root.<java.math.BigDecimal>get("basePrice"), filter.minPrice()));
+        }
+        if (filter.maxPrice() != null) {
+            spec = spec.and((root, query, cb) ->
+                cb.lessThanOrEqualTo(
+                    root.<java.math.BigDecimal>get("basePrice"), filter.maxPrice()));
+        }
+        if (filter.active() != null) {
+            spec = spec.and((root, query, cb) ->
+                cb.equal(root.get("active"), filter.active()));
+        }
+        if (filter.tagId() != null) {
+            spec = spec.and(tagSpecification(filter.tagId()));
+        }
+        if (filter.inStock() != null) {
+            spec = spec.and(inStockSpecification(filter.inStock()));
+        }
+        if (filter.size() != null && !filter.size().isBlank()) {
+            spec = spec.and(variantSpecification("size", filter.size().trim()));
+        }
+        if (filter.color() != null && !filter.color().isBlank()) {
+            spec = spec.and(variantSpecification("color", filter.color().trim()));
+        }
+        if (filter.createdFrom() != null) {
+            spec = spec.and((root, query, cb) -> cb.greaterThanOrEqualTo(
+                root.<Instant>get("createdAt"), filter.createdFrom()));
+        }
+        if (filter.createdTo() != null) {
+            spec = spec.and((root, query, cb) -> cb.lessThanOrEqualTo(
+                root.<Instant>get("createdAt"), filter.createdTo()));
+        }
+        return spec;
+    }
+
+    private Specification<Product> tagSpecification(long tagId) {
+        return (root, query, cb) -> {
+            Subquery<Long> subquery = query.subquery(Long.class);
+            Root<Product> product = subquery.from(Product.class);
+            Join<Product, Tag> tags = product.join("tags");
+            subquery.select(product.get("id")).where(
+                cb.equal(product.get("id"), root.get("id")),
+                cb.equal(tags.get("id"), tagId));
+            return cb.exists(subquery);
+        };
+    }
+
+    private Specification<Product> inStockSpecification(boolean inStock) {
+        return (root, query, cb) -> {
+            Subquery<Long> subquery = query.subquery(Long.class);
+            Root<ProductVariant> variant = subquery.from(ProductVariant.class);
+            var predicate = cb.and(
+                cb.equal(variant.get("product").get("id"), root.get("id")),
+                cb.greaterThan(variant.<Integer>get("stockQuantity"), 0));
+            subquery.select(variant.get("id")).where(predicate);
+            return inStock ? cb.exists(subquery) : cb.not(cb.exists(subquery));
+        };
+    }
+
+    private Specification<Product> variantSpecification(String field, String value) {
+        return (root, query, cb) -> {
+            Subquery<Long> subquery = query.subquery(Long.class);
+            Root<ProductVariant> variant = subquery.from(ProductVariant.class);
+            subquery.select(variant.get("id")).where(
+                cb.equal(variant.get("product").get("id"), root.get("id")),
+                cb.equal(cb.lower(variant.<String>get(field)), value.toLowerCase()));
+            return cb.exists(subquery);
+        };
+    }
+
+    private PageResponse<ProductResponse> listDeleted(ProductFilter filter, Pageable pageable) {
+        List<Product> all = productRepo.findDeletedProducts(filter.normalizedKeyword());
+        long total = all.size();
+        long offset = pageable.getOffset();
+        int start = offset >= total ? (int) total : (int) offset;
+        int end = Math.min(start + pageable.getPageSize(), (int) total);
+        Page<ProductResponse> page = new PageImpl<>(
+            productMapper.toResponses(all.subList(start, end)), pageable, total);
+        return PageResponse.from(page);
+    }
+
+    private void assertSortable(Sort sort) {
+        if (sort == null || sort.isUnsorted()) {
+            return;
+        }
+        for (Sort.Order order : sort) {
+            if (!SORTABLE_FIELDS.contains(order.getProperty())) {
+                throw new InvalidPageRequestException(
+                    "Unsupported sort field: " + order.getProperty());
+            }
+        }
+    }
+}
