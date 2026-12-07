@@ -209,8 +209,13 @@ public class UserService {
         refreshService.revokeAllByUser(user.getId());
     }
 
-    //create a user checking template 
-    //just use this, doesnt need to call findByEmail 
+    /** Lay nguoi dung theo email trong token; cac service khac goi ham nay. */
+    public User getByEmail(String email) {
+        return findByEmail(email);
+    }
+
+    //create a user checking template
+    //just use this, doesnt need to call findByEmail
     //by userRepo and check exception again
     private User findByEmail(String email) {
         if (email == null || email.isBlank()) {

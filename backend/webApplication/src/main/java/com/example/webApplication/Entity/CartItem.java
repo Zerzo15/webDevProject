@@ -8,7 +8,7 @@ import jakarta.persistence.*;
 @Table(
     name = "cart_items", 
     uniqueConstraints = @UniqueConstraint(name = "uk_cart_variant", columnNames = {"cart_id", "product_variant_id"}),
-    check = @CheckConstraint(name = "check_quantity", constraint = "quantity >")
+    check = @CheckConstraint(name = "check_quantity", constraint = "quantity > 0")
 )
 
 public class CartItem extends Auditable {
