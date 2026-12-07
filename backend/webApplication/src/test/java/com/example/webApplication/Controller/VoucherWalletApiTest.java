@@ -70,9 +70,9 @@ class VoucherWalletApiTest {
     }
 
     @Test
-    void claimingMovesVoucherFromAvailableToWallet() throws Exception {
+    void claimingMarksVoucherAsClaimedAndPutsItInWallet() throws Exception {
         long id = voucher("A", 100);
-        available(an).andExpect(jsonPath("$[*].code").value(hasItem(prefix + "A")));
+        available(an).andExpect(jsonPath(claimedFlag("A")).value(hasItem(false)));
 
         claim(an, id)
             .andExpect(status().isCreated())
@@ -80,7 +80,8 @@ class VoucherWalletApiTest {
             .andExpect(jsonPath("$.usable").value(true))
             .andExpect(jsonPath("$.createdBy").doesNotExist());
 
-        available(an).andExpect(jsonPath("$[*].code").value(not(hasItem(prefix + "A"))));
+        available(an).andExpect(jsonPath(claimedFlag("A")).value(hasItem(true)));
+        available(binh).andExpect(jsonPath(claimedFlag("A")).value(hasItem(false)));
         mine(an).andExpect(jsonPath("$[*].code").value(hasItem(prefix + "A")));
         assertThat(claimedCount(id)).isEqualTo(1);
     }
@@ -150,6 +151,8 @@ class VoucherWalletApiTest {
             available(an).andExpect(jsonPath("$[*].code").value(not(hasItem(prefix + suffix))));
         }
         mine(an).andExpect(jsonPath("$.length()").value(0));
+        // Het kho nhung Binh da nhan thi Binh van thay, voi chu "Da nhan"
+        available(binh).andExpect(jsonPath(claimedFlag("OUT")).value(hasItem(true)));
     }
 
     @Test
@@ -251,6 +254,10 @@ class VoucherWalletApiTest {
     private ResultActions available(String email) throws Exception {
         return mvc.perform(get(BASE + "/available").with(user(email).roles("CUSTOMER")))
             .andExpect(status().isOk());
+    }
+
+    private String claimedFlag(String suffix) {
+        return "$[?(@.code=='" + prefix + suffix + "')].claimed";
     }
 
     private ResultActions mine(String email) throws Exception {

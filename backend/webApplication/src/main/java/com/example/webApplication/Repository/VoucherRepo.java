@@ -31,15 +31,15 @@ public interface VoucherRepo extends JpaRepository<Voucher, Long>, JpaSpecificat
     @Query("select v from Voucher v where v.id = :id")
     Optional<Voucher> findForUpdateById(@Param("id") long id);
 
-    /** Voucher khach nay con nhan duoc. */
+    /** Voucher dang phat: con nhan duoc, hoac khach nay da nhan (de hien "Da nhan"). */
     @Query("""
         select v from Voucher v
         where v.isActive = true and v.startDate <= :now and v.endDate >= :now
-          and v.claimedCount < v.usageLimit
-          and not exists (select u.id from UserVoucher u where u.voucher = v and u.user.id = :userId)
+          and (v.claimedCount < v.usageLimit
+               or exists (select u.id from UserVoucher u where u.voucher = v and u.user.id = :userId))
         order by v.endDate, v.id
         """)
-    List<Voucher> findClaimable(@Param("userId") long userId, @Param("now") Instant now);
+    List<Voucher> findOffered(@Param("userId") long userId, @Param("now") Instant now);
 
     /** Phieu chua dung trong vi. Truy tu phia Voucher nen voucher da xoa mem tu bien mat. */
     @Query("""

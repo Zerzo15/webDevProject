@@ -2,6 +2,7 @@ package com.example.webApplication.Service;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -16,7 +17,7 @@ import com.example.webApplication.Exception.VoucherConflictException;
 import com.example.webApplication.Repository.UserVoucherRepo;
 import com.example.webApplication.Repository.VoucherRepo;
 
-/** Vi voucher cua khach: xem voucher con nhan duoc, nhan, xem phieu chua dung. */
+/** Vi voucher cua khach: xem voucher dang phat, nhan, xem phieu chua dung. */
 @Service
 public class VoucherWalletService {
 
@@ -36,12 +37,19 @@ public class VoucherWalletService {
     @Transactional(readOnly = true)
     public List<VoucherCardResponse> available(String email) {
         Instant now = Instant.now();
-        return cards(voucherRepo.findClaimable(userService.getByEmail(email).getId(), now), now);
+        long userId = userService.getByEmail(email).getId();
+        Set<Long> claimed = userVoucherRepo.findVoucherIdsByUserId(userId);
+        return voucherRepo.findOffered(userId, now).stream()
+            .map(voucher -> VoucherCardResponse.from(voucher, now, claimed.contains(voucher.getId())))
+            .toList();
     }
 
     @Transactional(readOnly = true)
     public List<VoucherCardResponse> mine(String email) {
-        return cards(voucherRepo.findInWallet(userService.getByEmail(email).getId()), Instant.now());
+        Instant now = Instant.now();
+        return voucherRepo.findInWallet(userService.getByEmail(email).getId()).stream()
+            .map(voucher -> VoucherCardResponse.from(voucher, now, true))
+            .toList();
     }
 
     /** Tru kho va them phieu trong cung mot transaction: loi o buoc nao thi ca hai cung hoan lai. */
@@ -65,10 +73,6 @@ public class VoucherWalletService {
             // Bam hai lan cung luc: kiem tra truoc lot, rang buoc UNIQUE bat lai
             throw new VoucherConflictException(ALREADY_CLAIMED);
         }
-        return VoucherCardResponse.from(voucher, now);
-    }
-
-    private static List<VoucherCardResponse> cards(List<Voucher> vouchers, Instant now) {
-        return vouchers.stream().map(voucher -> VoucherCardResponse.from(voucher, now)).toList();
+        return VoucherCardResponse.from(voucher, now, true);
     }
 }
