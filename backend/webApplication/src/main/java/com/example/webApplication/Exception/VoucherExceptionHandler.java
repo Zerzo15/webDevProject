@@ -28,6 +28,12 @@ public class VoucherExceptionHandler {
         return response(HttpStatus.CONFLICT, "Voucher conflict", ex.getMessage());
     }
 
+    /** message la ma ly do (VD: VOUCHER_EXPIRED) de giao dien tu dich. */
+    @ExceptionHandler(VoucherNotApplicableException.class)
+    public ResponseEntity<ErrorResponse> handleVoucherNotApplicable(VoucherNotApplicableException ex) {
+        return response(HttpStatus.CONFLICT, "Voucher not applicable", ex.getMessage());
+    }
+
     private ResponseEntity<ErrorResponse> response(HttpStatus status, String error, String message) {
         ErrorResponse body = new ErrorResponse(
             Timestamp.valueOf(LocalDateTime.now()), String.valueOf(status.value()), error, message);
