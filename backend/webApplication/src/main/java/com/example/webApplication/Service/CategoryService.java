@@ -4,6 +4,7 @@ import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Comparator;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -47,7 +48,7 @@ public class CategoryService {
     private static final Map<String, String> SORT_PROPERTY_ALIASES =
         Map.of("active", "isActive");
     private static final Pattern SLUG_PATTERN = Pattern.compile("^[a-z0-9]+(?:-[a-z0-9]+)*$");
-    private static final Pattern HTML_TAG_PATTERN = Pattern.compile("<[^>]*>");
+    private static final Pattern HTML_TAG_PATTERN = Pattern.compile("<!--.*?-->|</?[A-Za-z][^>]*>", Pattern.DOTALL);
     private static final int MAX_NAME_LENGTH = 100;
     private static final int MAX_SLUG_LENGTH = 120;
     private static final int MAX_DESCRIPTION_LENGTH = 2000;
@@ -112,6 +113,10 @@ public class CategoryService {
             throw new CatalogConflictException(
                 "Cannot delete a category that still has active products");
         }
+        if (categoryRepo.countByParent_Id(category.getId()) > 0) {
+            throw new CatalogConflictException(
+                "Cannot delete a category that still has subcategories");
+        }
         category.softDelete(actor == null || actor.isBlank() ? "system" : actor);
         categoryRepo.save(category);
     }
@@ -130,6 +135,10 @@ public class CategoryService {
     public void purge(Long id) {
         if (categoryRepo.findDeletedById(id).isEmpty()) {
             throw new ResourceNotFoundException("Deleted category not found");
+        }
+        if (categoryRepo.countAllByParentIdIncludingDeleted(id) > 0) {
+            throw new CatalogConflictException(
+                "Cannot permanently delete a category that still has subcategories");
         }
         if (productRepo.countAllByCategoryIdIncludingDeleted(id) > 0) {
             throw new CatalogConflictException(
@@ -280,7 +289,11 @@ public class CategoryService {
     }
 
     private PageResponse<CategoryResponse> listDeleted(CategoryFilter filter, Pageable pageable) {
-        List<Category> all = categoryRepo.findDeletedCategories(filter.normalizedKeyword());
+        List<Category> all = new ArrayList<>(categoryRepo.findDeletedCategories(filter.normalizedKeyword()));
+        Comparator<Category> order = deletedOrder(pageable.getSort());
+        if (order != null) {
+            all.sort(order);
+        }
         long total = all.size();
         long offset = pageable.getOffset();
         int start = offset >= total ? (int) total : (int) offset;
@@ -289,6 +302,35 @@ public class CategoryService {
             .map(this::toResponse)
             .toList();
         return PageResponse.from(new PageImpl<>(content, pageable, total));
+    }
+
+    /** Builds the in-memory order for the trash list; null keeps the query's deleted_at DESC. */
+    private static Comparator<Category> deletedOrder(Sort sort) {
+        if (sort == null || sort.isUnsorted()) {
+            return null;
+        }
+        Comparator<Category> result = null;
+        for (Sort.Order order : sort) {
+            Comparator<Category> next = switch (order.getProperty()) {
+                case "id" -> Comparator.comparingLong(Category::getId);
+                case "name" -> Comparator.comparing(Category::getName, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER));
+                case "slug" -> Comparator.comparing(Category::getSlug, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER));
+                case "displayOrder" -> Comparator.comparingInt(Category::getDisplayOrder);
+                case "isActive" -> Comparator.comparing(Category::isActive);
+                case "createdAt" -> Comparator.comparing(Category::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder()));
+                case "updatedAt" -> Comparator.comparing(Category::getUpdatedAt, Comparator.nullsLast(Comparator.naturalOrder()));
+                case "deletedAt" -> Comparator.comparing(Category::getDeletedAt, Comparator.nullsLast(Comparator.naturalOrder()));
+                default -> null;
+            };
+            if (next == null) {
+                continue;
+            }
+            if (order.isDescending()) {
+                next = next.reversed();
+            }
+            result = result == null ? next : result.thenComparing(next);
+        }
+        return result;
     }
 
     private Category activeCategory(Long id) {

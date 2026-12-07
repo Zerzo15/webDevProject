@@ -19,6 +19,10 @@ import com.example.webApplication.Repository.TagRepo;
 @Service
 public class TagService {
 
+    private static final java.util.regex.Pattern SLUG_PATTERN =
+        java.util.regex.Pattern.compile("^[a-z0-9]+(?:-[a-z0-9]+)*$");
+    private static final int MAX_SLUG_LENGTH = 120;
+
     private final TagRepo tagRepo;
 
     public TagService(TagRepo tagRepo) {
@@ -57,6 +61,12 @@ public class TagService {
             throw new InvalidCatalogRequestException(
                 "Tag slug is required",
                 java.util.Map.of("slug", "A slug is required"));
+        }
+        if (slug.length() > MAX_SLUG_LENGTH || !SLUG_PATTERN.matcher(slug).matches()) {
+            throw new InvalidCatalogRequestException(
+                "Tag slug is invalid",
+                java.util.Map.of("slug", "Slug must use lowercase letters, digits and single hyphens, "
+                    + "up to " + MAX_SLUG_LENGTH + " characters"));
         }
         if (tagRepo.existsByNameIgnoreCase(name) || tagRepo.existsBySlugIgnoreCase(slug)) {
             throw new CatalogConflictException("A tag with this name or slug already exists");

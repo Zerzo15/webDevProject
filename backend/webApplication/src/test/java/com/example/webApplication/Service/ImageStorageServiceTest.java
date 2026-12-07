@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -106,6 +107,43 @@ class ImageStorageServiceTest {
         assertThatThrownBy(() -> service.store(1L, big, "admin"))
             .isInstanceOf(InvalidCatalogRequestException.class)
             .hasMessageContaining("2 MB");
+    }
+
+    @Test
+    void reorderAssignsDisplayOrderFollowingTheRequestedIds() {
+        Product product = product(1L);
+        ProductImage first = image(10L, product, 0);
+        ProductImage second = image(11L, product, 1);
+        when(productRepo.findById(1L)).thenReturn(Optional.of(product));
+        when(imageRepo.findByProduct_IdOrderByDisplayOrderAsc(1L)).thenReturn(List.of(first, second));
+
+        List<ProductImageResponse> result = service.reorder(1L, List.of(11L, 10L));
+
+        assertThat(result).extracting(ProductImageResponse::id).containsExactly(11L, 10L);
+        assertThat(second.getDisplayOrder()).isZero();
+        assertThat(first.getDisplayOrder()).isEqualTo(1);
+    }
+
+    @Test
+    void reorderRejectsAListThatDoesNotMatchTheProductsImages() {
+        Product product = product(1L);
+        when(productRepo.findById(1L)).thenReturn(Optional.of(product));
+        when(imageRepo.findByProduct_IdOrderByDisplayOrderAsc(1L))
+            .thenReturn(List.of(image(10L, product, 0), image(11L, product, 1)));
+
+        assertThatThrownBy(() -> service.reorder(1L, List.of(10L)))
+            .isInstanceOf(InvalidCatalogRequestException.class);
+        assertThatThrownBy(() -> service.reorder(1L, List.of(10L, 99L)))
+            .isInstanceOf(InvalidCatalogRequestException.class);
+    }
+
+    private ProductImage image(long id, Product product, int order) {
+        ProductImage image = new ProductImage();
+        image.setId(id);
+        image.setProduct(product);
+        image.setDisplayOrder(order);
+        image.setSizeBytes(1L);
+        return image;
     }
 
     private Product product(long id) {

@@ -12,6 +12,7 @@ import {
   updateCategory,
   type Category,
 } from '../../api/catalog';
+import { useAuth } from '../../auth/AuthContext';
 import { DataTable, type DataTableColumn, type SortState } from '../../components/ui/DataTable';
 import { FilterPanel } from '../../components/ui/FilterPanel';
 import { Button } from '../../components/ui/Button';
@@ -54,6 +55,8 @@ function formatDateTime(value: string | null): string {
 }
 
 export function CategoriesPage() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'ADMIN';
   const [tab, setTab] = useState<'active' | 'trash'>('active');
   const [filters, setFilters] = useState<FilterValues>(EMPTY_FILTERS);
   const [appliedFilters, setAppliedFilters] = useState<FilterValues>(EMPTY_FILTERS);
@@ -269,9 +272,11 @@ export function CategoriesPage() {
             <Button variant="secondary" onClick={() => setConfirm({ category: row, mode: 'restore' })}>
               Khôi phục
             </Button>
-            <Button variant="danger" onClick={() => setConfirm({ category: row, mode: 'purge' })}>
-              Xóa vĩnh viễn
-            </Button>
+            {isAdmin && (
+              <Button variant="danger" onClick={() => setConfirm({ category: row, mode: 'purge' })}>
+                Xóa vĩnh viễn
+              </Button>
+            )}
           </div>
         ),
       });
@@ -295,7 +300,7 @@ export function CategoriesPage() {
       ),
     });
     return base;
-  }, [openEdit, tab]);
+  }, [openEdit, tab, isAdmin]);
 
   const confirmCopy = confirm
     ? {

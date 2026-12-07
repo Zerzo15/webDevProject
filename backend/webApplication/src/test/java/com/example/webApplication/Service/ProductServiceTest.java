@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -25,15 +24,15 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 
 import com.example.webApplication.Dto.ProductRequest;
-import com.example.webApplication.Dto.ProductResponse;
 import com.example.webApplication.Dto.VariantRequest;
 import com.example.webApplication.Entity.Product;
+import com.example.webApplication.Entity.ProductImage;
 import com.example.webApplication.Entity.ProductVariant;
 import com.example.webApplication.Exception.CatalogConflictException;
 import com.example.webApplication.Exception.InvalidCatalogRequestException;
 import com.example.webApplication.Exception.InvalidPageRequestException;
-import com.example.webApplication.Mapper.ProductMapper;
 import com.example.webApplication.Repository.CategoryRepo;
+import com.example.webApplication.Repository.ProductImageRepo;
 import com.example.webApplication.Repository.ProductRepo;
 import com.example.webApplication.Repository.ProductVariantRepo;
 import com.example.webApplication.Repository.TagRepo;
@@ -54,17 +53,21 @@ class ProductServiceTest {
     private TagRepo tagRepo;
 
     @Mock
+    private ImageStorageService imageStorageService;
+
+    @Mock
     private InventoryService inventoryService;
 
     @Mock
-    private ProductMapper productMapper;
+    private ProductImageRepo imageRepo;
 
     private ProductService service;
 
     @BeforeEach
     void setUp() {
         service = new ProductService(
-            productRepo, variantRepo, categoryRepo, tagRepo, inventoryService, productMapper);
+            productRepo, variantRepo, categoryRepo, tagRepo, imageRepo, imageStorageService,
+            inventoryService);
     }
 
     @Test
@@ -80,7 +83,6 @@ class ProductServiceTest {
             variant.setId(variantIds.getAndIncrement());
             return variant;
         });
-        when(productMapper.toResponse(any(Product.class))).thenReturn(mock(ProductResponse.class));
 
         service.create(
             new ProductRequest(
@@ -147,8 +149,34 @@ class ProductServiceTest {
     }
 
     @Test
+    void purgeRemovesStoredImageFilesAfterTheRowsAreDeleted() {
+        ProductImage image = new ProductImage();
+        image.setObjectKey("abc.png");
+        when(productRepo.findDeletedById(9L)).thenReturn(Optional.of(new Product()));
+        when(imageRepo.findByProduct_IdOrderByDisplayOrderAsc(9L)).thenReturn(List.of(image));
+        when(productRepo.hardDeleteById(9L)).thenReturn(1);
+
+        service.purge(9L);
+
+        verify(imageStorageService).deleteFilesAfterCommit(List.of("abc.png"));
+    }
+
+    @Test
+    void purgeKeepsFilesWhenTheDatabaseRejectsTheDelete() {
+        ProductImage image = new ProductImage();
+        image.setObjectKey("abc.png");
+        when(productRepo.findDeletedById(9L)).thenReturn(Optional.of(new Product()));
+        when(imageRepo.findByProduct_IdOrderByDisplayOrderAsc(9L)).thenReturn(List.of(image));
+        when(productRepo.hardDeleteById(9L)).thenThrow(new DataIntegrityViolationException("fk"));
+
+        assertThatThrownBy(() -> service.purge(9L)).isInstanceOf(CatalogConflictException.class);
+
+        verify(imageStorageService, never()).deleteFilesAfterCommit(any());
+    }
+
+    @Test
     void catalogQueryRejectsUnsupportedSortFields() {
-        CatalogQueryService queryService = new CatalogQueryService(productRepo, productMapper);
+        CatalogQueryService queryService = new CatalogQueryService(productRepo, service);
 
         assertThatThrownBy(() -> queryService.list(
             null, PageRequest.of(0, 10, Sort.by("dropTable"))))

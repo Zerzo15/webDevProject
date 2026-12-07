@@ -16,6 +16,8 @@ import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.example.webApplication.Dto.ProductImageResponse;
@@ -231,6 +233,28 @@ public class ImageStorageService {
 
     private static InvalidCatalogRequestException invalid(String message) {
         return new InvalidCatalogRequestException(message, Map.of("file", message));
+    }
+
+    /**
+     * Removes stored files once the surrounding transaction commits, so files
+     * survive when the database change is rolled back.
+     */
+    public void deleteFilesAfterCommit(java.util.Collection<String> objectKeys) {
+        if (objectKeys == null || objectKeys.isEmpty()) {
+            return;
+        }
+        List<String> keys = List.copyOf(objectKeys);
+        Runnable cleanup = () -> keys.forEach(key -> deleteQuietly(root.resolve(key).normalize()));
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    cleanup.run();
+                }
+            });
+        } else {
+            cleanup.run();
+        }
     }
 
     private void deleteQuietly(Path path) {

@@ -21,6 +21,7 @@ import {
   type ProductImage,
   type Tag,
 } from '../../api/catalog';
+import { useAuth } from '../../auth/AuthContext';
 import { DataTable, type DataTableColumn, type SortState } from '../../components/ui/DataTable';
 import { FilterPanel } from '../../components/ui/FilterPanel';
 import { Button } from '../../components/ui/Button';
@@ -82,6 +83,8 @@ function freshProductForm(): ProductFormValues {
 }
 
 export function ProductsPage() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'ADMIN';
   const [tab, setTab] = useState<'active' | 'trash'>('active');
   const [filters, setFilters] = useState<FilterValues>(EMPTY_FILTERS);
   const [appliedFilters, setAppliedFilters] = useState<FilterValues>(EMPTY_FILTERS);
@@ -236,8 +239,13 @@ export function ProductsPage() {
         showToast('Đã cập nhật sản phẩm');
         await refreshImages(editing.id);
       } else {
-        await createProduct(payload);
-        showToast('Đã tạo sản phẩm; mở lại để thêm ảnh');
+        const created = await createProduct(payload);
+        showToast('Đã tạo sản phẩm; bạn có thể tải ảnh lên ngay');
+        setEditing(created);
+        reset(toProductFormValues(created));
+        setImages([]);
+        setReloadToken((token) => token + 1);
+        return;
       }
       setFormOpen(false);
       setReloadToken((token) => token + 1);
@@ -261,6 +269,7 @@ export function ProductsPage() {
     try {
       await uploadProductImage(editing.id, file);
       await refreshImages(editing.id);
+      setReloadToken((token) => token + 1);
       showToast('Đã tải ảnh lên');
     } catch (error) {
       setFormError(readApiError(error).message);
@@ -401,9 +410,11 @@ export function ProductsPage() {
             <Button variant="secondary" onClick={() => setConfirm({ product: row, mode: 'restore' })}>
               Khôi phục
             </Button>
-            <Button variant="danger" onClick={() => setConfirm({ product: row, mode: 'purge' })}>
-              Xóa vĩnh viễn
-            </Button>
+            {isAdmin && (
+              <Button variant="danger" onClick={() => setConfirm({ product: row, mode: 'purge' })}>
+                Xóa vĩnh viễn
+              </Button>
+            )}
           </div>
         ),
       });
@@ -427,7 +438,7 @@ export function ProductsPage() {
       ),
     });
     return base;
-  }, [openEdit, tab]);
+  }, [openEdit, tab, isAdmin]);
 
   const confirmCopy = confirm
     ? {

@@ -6,8 +6,10 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Comparator;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -18,16 +20,19 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.example.webApplication.Dto.ProductRequest;
 import com.example.webApplication.Dto.ProductResponse;
+import com.example.webApplication.Dto.TagResponse;
+import com.example.webApplication.Dto.VariantResponse;
 import com.example.webApplication.Dto.VariantRequest;
 import com.example.webApplication.Entity.Category;
 import com.example.webApplication.Entity.Product;
+import com.example.webApplication.Entity.ProductImage;
 import com.example.webApplication.Entity.ProductVariant;
 import com.example.webApplication.Entity.Tag;
 import com.example.webApplication.Exception.CatalogConflictException;
 import com.example.webApplication.Exception.InvalidCatalogRequestException;
 import com.example.webApplication.Exception.ResourceNotFoundException;
-import com.example.webApplication.Mapper.ProductMapper;
 import com.example.webApplication.Repository.CategoryRepo;
+import com.example.webApplication.Repository.ProductImageRepo;
 import com.example.webApplication.Repository.ProductRepo;
 import com.example.webApplication.Repository.ProductVariantRepo;
 import com.example.webApplication.Repository.TagRepo;
@@ -40,7 +45,7 @@ import com.example.webApplication.Repository.TagRepo;
 public class ProductService {
 
     private static final Pattern SLUG_PATTERN = Pattern.compile("^[a-z0-9]+(?:-[a-z0-9]+)*$");
-    private static final Pattern HTML_TAG_PATTERN = Pattern.compile("<[^>]*>");
+    private static final Pattern HTML_TAG_PATTERN = Pattern.compile("<!--.*?-->|</?[A-Za-z][^>]*>", Pattern.DOTALL);
     private static final int MAX_NAME_LENGTH = 150;
     private static final int MAX_SLUG_LENGTH = 180;
     private static final int MAX_DESCRIPTION_LENGTH = 5000;
@@ -50,27 +55,30 @@ public class ProductService {
     private final ProductVariantRepo variantRepo;
     private final CategoryRepo categoryRepo;
     private final TagRepo tagRepo;
+    private final ProductImageRepo imageRepo;
+    private final ImageStorageService imageStorageService;
     private final InventoryService inventoryService;
-    private final ProductMapper productMapper;
 
     public ProductService(
             ProductRepo productRepo,
             ProductVariantRepo variantRepo,
             CategoryRepo categoryRepo,
             TagRepo tagRepo,
-            InventoryService inventoryService,
-            ProductMapper productMapper) {
+            ProductImageRepo imageRepo,
+            ImageStorageService imageStorageService,
+            InventoryService inventoryService) {
         this.productRepo = productRepo;
         this.variantRepo = variantRepo;
         this.categoryRepo = categoryRepo;
         this.tagRepo = tagRepo;
+        this.imageRepo = imageRepo;
+        this.imageStorageService = imageStorageService;
         this.inventoryService = inventoryService;
-        this.productMapper = productMapper;
     }
 
     @Transactional(readOnly = true)
     public ProductResponse get(Long id) {
-        return productMapper.toResponse(activeProduct(id));
+        return toResponse(activeProduct(id));
     }
 
     @Transactional
@@ -81,7 +89,7 @@ public class ProductService {
         product.setCreatedBy(actor);
         Product saved = productRepo.saveAndFlush(product);
         createVariants(saved, draft.variants());
-        return productMapper.toResponse(saved);
+        return toResponse(saved);
     }
 
     @Transactional
@@ -124,7 +132,7 @@ public class ProductService {
             }
         }
 
-        return productMapper.toResponse(product);
+        return toResponse(product);
     }
 
     @Transactional
@@ -149,10 +157,15 @@ public class ProductService {
         if (productRepo.findDeletedById(id).isEmpty()) {
             throw new ResourceNotFoundException("Deleted product not found");
         }
+        List<String> objectKeys = imageRepo.findByProduct_IdOrderByDisplayOrderAsc(id).stream()
+            .map(ProductImage::getObjectKey)
+            .filter(Objects::nonNull)
+            .toList();
         try {
             if (productRepo.hardDeleteById(id) != 1) {
                 throw new ResourceNotFoundException("Deleted product not found");
             }
+            imageStorageService.deleteFilesAfterCommit(objectKeys);
         } catch (DataIntegrityViolationException ex) {
             throw new CatalogConflictException(
                 "Cannot permanently delete a product that orders still reference");
@@ -366,5 +379,89 @@ public class ProductService {
         List<VariantRequest> variants,
         List<Tag> tags
     ) {
+    }
+
+    // ---- DTO mapping (batches variant and image lookups) ----
+
+    public ProductResponse toResponse(Product product) {
+        return toResponses(List.of(product)).get(0);
+    }
+
+    public List<ProductResponse> toResponses(List<Product> products) {
+        if (products == null || products.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> productIds = products.stream().map(Product::getId).toList();
+        Map<Long, List<ProductVariant>> variantsByProduct = variantRepo
+            .findByProduct_IdIn(productIds).stream()
+            .collect(Collectors.groupingBy(variant -> variant.getProduct().getId()));
+        Map<Long, List<ProductImage>> imagesByProduct = imageRepo
+            .findByProduct_IdInOrderByDisplayOrderAsc(productIds).stream()
+            .collect(Collectors.groupingBy(image -> image.getProduct().getId()));
+
+        List<ProductResponse> responses = new ArrayList<>(products.size());
+        for (Product product : products) {
+            responses.add(toResponse(
+                product,
+                variantsByProduct.getOrDefault(product.getId(), List.of()),
+                imagesByProduct.getOrDefault(product.getId(), List.of())
+            ));
+        }
+        return responses;
+    }
+
+    private ProductResponse toResponse(
+            Product product,
+            List<ProductVariant> variants,
+            List<ProductImage> images) {
+        List<VariantResponse> variantResponses = variants.stream()
+            .map(variant -> new VariantResponse(
+                variant.getId(),
+                variant.getSize(),
+                variant.getColor(),
+                variant.getStockQuantity()))
+            .toList();
+
+        List<TagResponse> tagResponses = product.getTags().stream()
+            .sorted(Comparator.comparing(Tag::getName, String.CASE_INSENSITIVE_ORDER))
+            .map(tag -> new TagResponse(tag.getId(), tag.getName(), tag.getSlug()))
+            .toList();
+
+        String primaryImageUrl = images.stream()
+            .filter(ProductImage::isPrimary)
+            .map(ProductImage::getImageUrl)
+            .filter(Objects::nonNull)
+            .findFirst()
+            .orElseGet(() -> images.stream()
+                .map(ProductImage::getImageUrl)
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElse(null));
+
+        Category category = product.getCategory();
+
+        return new ProductResponse(
+            product.getId(),
+            product.getName(),
+            product.getSlug(),
+            product.getDescription(),
+            product.getBrand(),
+            product.getMaterial(),
+            product.getBasePrice(),
+            product.getWeightGrams(),
+            category == null ? null : category.getId(),
+            category == null ? null : category.getName(),
+            product.isActive(),
+            variantResponses,
+            tagResponses,
+            primaryImageUrl,
+            product.getCreatedAt(),
+            product.getCreatedBy(),
+            product.getUpdatedAt(),
+            product.getUpdatedBy(),
+            product.getDeletedAt(),
+            product.getDeletedBy()
+        );
     }
 }

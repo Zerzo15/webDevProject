@@ -25,6 +25,7 @@ import com.example.webApplication.Dto.ProductRequest;
 import com.example.webApplication.Dto.ProductResponse;
 import com.example.webApplication.Service.CatalogQueryService;
 import com.example.webApplication.Service.ProductService;
+import com.example.webApplication.Utility.CatalogAccess;
 import com.example.webApplication.Utility.PaginationUtils;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -63,12 +64,14 @@ public class ProductController {
             @RequestParam(defaultValue = "false") boolean deletedOnly,
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size,
-            HttpServletRequest httpRequest) {
+            HttpServletRequest httpRequest,
+            Authentication authentication) {
+        boolean privileged = CatalogAccess.canSeeHidden(authentication);
         List<String> sort = sortParameters(httpRequest);
         Pageable pageable = PaginationUtils.createPageable(page, size, sort);
         ProductFilter filter = new ProductFilter(
-            keyword, categoryId, minPrice, maxPrice, tagId, inStock, active,
-            variantSize, color, createdFrom, createdTo, deletedOnly);
+            keyword, categoryId, minPrice, maxPrice, tagId, inStock, privileged ? active : Boolean.TRUE,
+            variantSize, color, createdFrom, createdTo, privileged && deletedOnly);
         return ResponseEntity.ok(catalogQueryService.list(filter, pageable));
     }
 

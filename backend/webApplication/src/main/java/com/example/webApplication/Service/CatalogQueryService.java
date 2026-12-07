@@ -3,6 +3,7 @@ package com.example.webApplication.Service;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Comparator;
 import java.util.Map;
 import java.util.Set;
 
@@ -22,7 +23,6 @@ import com.example.webApplication.Entity.Product;
 import com.example.webApplication.Entity.ProductVariant;
 import com.example.webApplication.Entity.Tag;
 import com.example.webApplication.Exception.InvalidPageRequestException;
-import com.example.webApplication.Mapper.ProductMapper;
 import com.example.webApplication.Repository.ProductRepo;
 
 import jakarta.persistence.criteria.Join;
@@ -43,11 +43,11 @@ public class CatalogQueryService {
         Map.of("active", "isActive");
 
     private final ProductRepo productRepo;
-    private final ProductMapper productMapper;
+    private final ProductService productService;
 
-    public CatalogQueryService(ProductRepo productRepo, ProductMapper productMapper) {
+    public CatalogQueryService(ProductRepo productRepo, ProductService productService) {
         this.productRepo = productRepo;
-        this.productMapper = productMapper;
+        this.productService = productService;
     }
 
     @Transactional(readOnly = true)
@@ -64,7 +64,7 @@ public class CatalogQueryService {
 
         Page<Product> page = productRepo.findAll(buildSpecification(safeFilter), pageable);
         Page<ProductResponse> mapped = new PageImpl<>(
-            productMapper.toResponses(page.getContent()),
+            productService.toResponses(page.getContent()),
             pageable,
             page.getTotalElements()
         );
@@ -161,13 +161,17 @@ public class CatalogQueryService {
     }
 
     private PageResponse<ProductResponse> listDeleted(ProductFilter filter, Pageable pageable) {
-        List<Product> all = productRepo.findDeletedProducts(filter.normalizedKeyword());
+        List<Product> all = new ArrayList<>(productRepo.findDeletedProducts(filter.normalizedKeyword()));
+        Comparator<Product> order = deletedOrder(pageable.getSort());
+        if (order != null) {
+            all.sort(order);
+        }
         long total = all.size();
         long offset = pageable.getOffset();
         int start = offset >= total ? (int) total : (int) offset;
         int end = Math.min(start + pageable.getPageSize(), (int) total);
         Page<ProductResponse> page = new PageImpl<>(
-            productMapper.toResponses(all.subList(start, end)), pageable, total);
+            productService.toResponses(all.subList(start, end)), pageable, total);
         return PageResponse.from(page);
     }
 
@@ -195,5 +199,35 @@ public class CatalogQueryService {
                     "Unsupported sort field: " + order.getProperty());
             }
         }
+    }
+
+    /** Builds the in-memory order for the trash list; null keeps the query's deleted_at DESC. */
+    private static Comparator<Product> deletedOrder(Sort sort) {
+        if (sort == null || sort.isUnsorted()) {
+            return null;
+        }
+        Comparator<Product> result = null;
+        for (Sort.Order order : sort) {
+            Comparator<Product> next = switch (order.getProperty()) {
+                case "id" -> Comparator.comparingLong(Product::getId);
+                case "name" -> Comparator.comparing(Product::getName, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER));
+                case "slug" -> Comparator.comparing(Product::getSlug, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER));
+                case "basePrice" -> Comparator.comparing(Product::getBasePrice, Comparator.nullsLast(Comparator.naturalOrder()));
+                case "weightGrams" -> Comparator.comparingInt(Product::getWeightGrams);
+                case "isActive" -> Comparator.comparing(Product::isActive);
+                case "createdAt" -> Comparator.comparing(Product::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder()));
+                case "updatedAt" -> Comparator.comparing(Product::getUpdatedAt, Comparator.nullsLast(Comparator.naturalOrder()));
+                case "deletedAt" -> Comparator.comparing(Product::getDeletedAt, Comparator.nullsLast(Comparator.naturalOrder()));
+                default -> null;
+            };
+            if (next == null) {
+                continue;
+            }
+            if (order.isDescending()) {
+                next = next.reversed();
+            }
+            result = result == null ? next : result.thenComparing(next);
+        }
+        return result;
     }
 }

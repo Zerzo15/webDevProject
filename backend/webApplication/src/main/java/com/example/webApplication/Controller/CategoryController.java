@@ -25,6 +25,7 @@ import com.example.webApplication.Dto.PageResponse;
 import com.example.webApplication.Service.CategoryService;
 
 import jakarta.servlet.http.HttpServletRequest;
+import com.example.webApplication.Utility.CatalogAccess;
 import com.example.webApplication.Utility.PaginationUtils;
 
 /**
@@ -52,11 +53,14 @@ public class CategoryController {
             @RequestParam(defaultValue = "false") boolean deletedOnly,
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size,
-            HttpServletRequest httpRequest) {
+            HttpServletRequest httpRequest,
+            Authentication authentication) {
+        boolean privileged = CatalogAccess.canSeeHidden(authentication);
         List<String> sort = sortParameters(httpRequest);
         Pageable pageable = PaginationUtils.createPageable(page, size, sort);
         CategoryFilter filter = new CategoryFilter(
-            keyword, parentId, active, hasProducts, createdFrom, createdTo, deletedOnly);
+            keyword, parentId, privileged ? active : Boolean.TRUE, hasProducts, createdFrom, createdTo,
+            privileged && deletedOnly);
         return ResponseEntity.ok(categoryService.list(filter, pageable));
     }
 

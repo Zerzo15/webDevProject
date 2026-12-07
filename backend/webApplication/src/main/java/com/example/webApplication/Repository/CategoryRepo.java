@@ -20,6 +20,10 @@ public interface CategoryRepo extends JpaRepository<Category, Long>, JpaSpecific
 
     long countByParent_Id(long parentId);
 
+    /** Counts children including soft-deleted ones, which still block a purge. */
+    @Query(value = "SELECT COUNT(*) FROM categories WHERE parent_id = :parentId", nativeQuery = true)
+    long countAllByParentIdIncludingDeleted(@Param("parentId") Long parentId);
+
     /** Trash listing: soft-deleted rows are hidden by @SQLRestriction, so use native SQL. */
     @Query(value = """
         SELECT * FROM categories
