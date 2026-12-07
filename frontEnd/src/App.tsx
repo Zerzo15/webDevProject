@@ -11,6 +11,7 @@ import { Badge, EmptyState, Skeleton, Spinner, Toast } from './components/ui/Fee
 import { ConfirmDialog } from './components/ui/Modal';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { CategoriesPage } from './pages/admin/CategoriesPage';
 
 function ComponentShowcase() {
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -63,7 +64,7 @@ export default function App() {
                 <Route path="/cart" element={<div className="p-6">Giỏ hàng</div>} />
                 <Route element={<RequireAuth allowedRoles={['ADMIN']} />}>
                   <Route path="/admin" element={<AdminLayout />}>
-                    <Route path="categories" element={<div className="font-bold">Quản trị Danh mục</div>} />
+                    <Route path="categories" element={<CategoriesPage />} />
                   </Route>
                 </Route>
               </Route>
