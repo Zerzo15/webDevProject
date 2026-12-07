@@ -15,4 +15,7 @@ public interface UserVoucherRepo extends JpaRepository<UserVoucher, Long> {
     /** Id cac voucher khach nay da nhan, ke ca phieu da dung. */
     @Query("select u.voucher.id from UserVoucher u where u.user.id = :userId")
     Set<Long> findVoucherIdsByUserId(@Param("userId") long userId);
+
+    /** Con phieu chua dung hay khong. */
+    boolean existsByUserIdAndVoucherIdAndUsedAtIsNull(long userId, long voucherId);
 }
