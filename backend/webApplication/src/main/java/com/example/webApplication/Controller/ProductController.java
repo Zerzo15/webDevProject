@@ -27,6 +27,8 @@ import com.example.webApplication.Service.CatalogQueryService;
 import com.example.webApplication.Service.ProductService;
 import com.example.webApplication.Utility.PaginationUtils;
 
+import jakarta.servlet.http.HttpServletRequest;
+
 /**
  * Product endpoints. Reads are for signed-in users until the storefront opens
  * public GETs in SecurityConfiguration; writes are ADMIN/STAFF, purge is ADMIN.
@@ -61,12 +63,22 @@ public class ProductController {
             @RequestParam(defaultValue = "false") boolean deletedOnly,
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size,
-            @RequestParam(required = false) List<String> sort) {
+            HttpServletRequest httpRequest) {
+        List<String> sort = sortParameters(httpRequest);
         Pageable pageable = PaginationUtils.createPageable(page, size, sort);
         ProductFilter filter = new ProductFilter(
             keyword, categoryId, minPrice, maxPrice, tagId, inStock, active,
             variantSize, color, createdFrom, createdTo, deletedOnly);
         return ResponseEntity.ok(catalogQueryService.list(filter, pageable));
+    }
+
+    /**
+     * Reads the raw {@code sort=field,dir} values. Binding them as a
+     * {@code List<String>} would split each value on its comma.
+     */
+    private static List<String> sortParameters(HttpServletRequest request) {
+        String[] values = request.getParameterValues("sort");
+        return values == null ? null : List.of(values);
     }
 
     @GetMapping("/{id}")

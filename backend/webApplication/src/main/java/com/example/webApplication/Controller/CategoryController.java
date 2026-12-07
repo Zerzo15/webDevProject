@@ -23,6 +23,8 @@ import com.example.webApplication.Dto.CategoryRequest;
 import com.example.webApplication.Dto.CategoryResponse;
 import com.example.webApplication.Dto.PageResponse;
 import com.example.webApplication.Service.CategoryService;
+
+import jakarta.servlet.http.HttpServletRequest;
 import com.example.webApplication.Utility.PaginationUtils;
 
 /**
@@ -50,11 +52,21 @@ public class CategoryController {
             @RequestParam(defaultValue = "false") boolean deletedOnly,
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size,
-            @RequestParam(required = false) List<String> sort) {
+            HttpServletRequest httpRequest) {
+        List<String> sort = sortParameters(httpRequest);
         Pageable pageable = PaginationUtils.createPageable(page, size, sort);
         CategoryFilter filter = new CategoryFilter(
             keyword, parentId, active, hasProducts, createdFrom, createdTo, deletedOnly);
         return ResponseEntity.ok(categoryService.list(filter, pageable));
+    }
+
+    /**
+     * Reads the raw {@code sort=field,dir} values. Binding them as a
+     * {@code List<String>} would split each value on its comma.
+     */
+    private static List<String> sortParameters(HttpServletRequest request) {
+        String[] values = request.getParameterValues("sort");
+        return values == null ? null : List.of(values);
     }
 
     @GetMapping("/{id}")
