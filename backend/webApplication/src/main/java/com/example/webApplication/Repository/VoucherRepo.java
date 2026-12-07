@@ -7,11 +7,14 @@ import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.example.webApplication.Entity.Voucher;
+
+import jakarta.persistence.LockModeType;
 
 /**
  * Truy van thuong tu dong an voucher da xoa mem (@SQLRestriction trong Auditable).
@@ -22,6 +25,40 @@ public interface VoucherRepo extends JpaRepository<Voucher, Long>, JpaSpecificat
     boolean existsByCode(String code);
 
     boolean existsByCodeAndIdNot(String code, long id);
+
+    /** Khoa dong khi Admin sua, de khach khong nhan chen vao giua. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select v from Voucher v where v.id = :id")
+    Optional<Voucher> findForUpdateById(@Param("id") long id);
+
+    /** Voucher khach nay con nhan duoc. */
+    @Query("""
+        select v from Voucher v
+        where v.isActive = true and v.startDate <= :now and v.endDate >= :now
+          and v.claimedCount < v.usageLimit
+          and not exists (select u.id from UserVoucher u where u.voucher = v and u.user.id = :userId)
+        order by v.endDate, v.id
+        """)
+    List<Voucher> findClaimable(@Param("userId") long userId, @Param("now") Instant now);
+
+    /** Phieu chua dung trong vi. Truy tu phia Voucher nen voucher da xoa mem tu bien mat. */
+    @Query("""
+        select v from Voucher v
+        where exists (select u.id from UserVoucher u
+                      where u.voucher = v and u.user.id = :userId and u.usedAt is null)
+        order by v.endDate, v.id
+        """)
+    List<Voucher> findInWallet(@Param("userId") long userId);
+
+    /** Tra ve 1 neu tru duoc mot phieu, 0 neu het kho, bi tat, ngoai han hoac da xoa. */
+    @Modifying
+    @Query("""
+        update Voucher v set v.claimedCount = v.claimedCount + 1
+        where v.id = :id and v.deletedAt is null and v.isActive = true
+          and v.startDate <= :now and v.endDate >= :now
+          and v.claimedCount < v.usageLimit
+        """)
+    int takeOneFromStock(@Param("id") long id, @Param("now") Instant now);
 
     String DELETED_FILTER = """
         from vouchers

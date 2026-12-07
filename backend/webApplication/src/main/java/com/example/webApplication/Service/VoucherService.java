@@ -30,7 +30,7 @@ import com.example.webApplication.Specification.SpecificationBuilder;
 
 /**
  * Quan ly voucher cho Admin: CRUD, loc, xoa mem, khoi phuc, xoa han.
- * Voucher da co nguoi dung thi khong sua; xoa mem roi tao cai moi.
+ * Voucher da co nguoi nhan thi khong sua; xoa mem roi tao cai moi.
  */
 @Service
 public class VoucherService {
@@ -90,10 +90,11 @@ public class VoucherService {
 
     @Transactional
     public VoucherResponse update(long id, VoucherRequest request) {
-        Voucher voucher = activeVoucher(id);
-        if (voucher.getUsedCount() > 0) {
+        Voucher voucher = voucherRepo.findForUpdateById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("Voucher not found"));
+        if (voucher.getClaimedCount() > 0 || voucher.getUsedCount() > 0) {
             throw new VoucherConflictException(
-                "Voucher has been used; delete it and create a new one");
+                "Voucher has been claimed; delete it and create a new one");
         }
         // Kiem tra trung ma TRUOC khi doi entity: truy van sau khi doi se tu flush va nem loi UNIQUE
         if (request != null && request.code() != null
@@ -181,7 +182,7 @@ public class VoucherService {
         return mark < 0 ? storedCode : storedCode.substring(0, mark);
     }
 
-    /** Kiem tra va ap du lieu vao voucher. Khong dong den used_count. */
+    /** Kiem tra va ap du lieu vao voucher. Khong dong den claimed_count va used_count. */
     private static void apply(Voucher voucher, VoucherRequest request) {
         if (request == null) {
             throw new InvalidVoucherException("Voucher request is required");
