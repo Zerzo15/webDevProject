@@ -12,6 +12,7 @@ import { ConfirmDialog } from './components/ui/Modal';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { CategoriesPage } from './pages/admin/CategoriesPage';
+import { ProductsPage } from './pages/admin/ProductsPage';
 
 function ComponentShowcase() {
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -65,6 +66,7 @@ export default function App() {
                 <Route element={<RequireAuth allowedRoles={['ADMIN']} />}>
                   <Route path="/admin" element={<AdminLayout />}>
                     <Route path="categories" element={<CategoriesPage />} />
+                    <Route path="products" element={<ProductsPage />} />
                   </Route>
                 </Route>
               </Route>
