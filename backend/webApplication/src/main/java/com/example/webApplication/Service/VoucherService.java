@@ -1,6 +1,7 @@
 package com.example.webApplication.Service;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -38,6 +39,9 @@ public class VoucherService {
     private static final String DELETED_MARK = "__deleted_";
     /** Lon nhat ma cot decimal(12,2) chua duoc. */
     private static final BigDecimal MAX_AMOUNT = new BigDecimal("9999999999.99");
+    /** Ngay ngoai khoang nay la nhap nham; nam qua lon con lam database tu choi. */
+    private static final Instant MIN_DATE = Instant.parse("2000-01-01T00:00:00Z");
+    private static final Instant MAX_DATE = Instant.parse("2100-01-01T00:00:00Z");
     private static final Set<String> SORT_FIELDS = Set.of(
         "code", "type", "discountValue", "minOrderAmount",
         "startDate", "endDate", "usedCount", "createdAt");
@@ -227,6 +231,9 @@ public class VoucherService {
         if (request.startDate() == null || request.endDate() == null
                 || !request.endDate().isAfter(request.startDate())) {
             throw new InvalidVoucherException("End date must be after start date");
+        }
+        if (request.startDate().isBefore(MIN_DATE) || request.endDate().isAfter(MAX_DATE)) {
+            throw new InvalidVoucherException("Dates must be between 2000 and 2100");
         }
 
         // Bo trong thi giu gia tri dang co (voucher moi: mac dinh cua entity)

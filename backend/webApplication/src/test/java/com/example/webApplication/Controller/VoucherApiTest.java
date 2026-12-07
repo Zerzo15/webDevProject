@@ -142,7 +142,8 @@ class VoucherApiTest {
         "FIXED_WITH_MAX_DISCOUNT", "FIXED_ZERO", "FREESHIP_NEGATIVE",
         "END_BEFORE_START", "END_EQUALS_START", "NEGATIVE_MIN_ORDER", "USAGE_LIMIT_ZERO",
         "LOWERCASE_CODE", "CODE_WITH_SPACE", "CODE_TOO_LONG", "BLANK_CODE", "MISSING_TYPE",
-        "VALUE_TOO_LARGE", "MAX_DISCOUNT_TOO_LARGE", "MIN_ORDER_TOO_LARGE"
+        "VALUE_TOO_LARGE", "MAX_DISCOUNT_TOO_LARGE", "MIN_ORDER_TOO_LARGE",
+        "END_DATE_TOO_FAR", "START_DATE_TOO_OLD"
     })
     void invalidVoucherIsBadRequest(String scenario) throws Exception {
         String code = prefix + "A";
@@ -165,6 +166,8 @@ class VoucherApiTest {
             case "VALUE_TOO_LARGE" -> body(code, "FIXED_AMOUNT", "10000000000", null, "0", START, END, 10);
             case "MAX_DISCOUNT_TOO_LARGE" -> body(code, "PERCENT", "10", "10000000000", "0", START, END, 10);
             case "MIN_ORDER_TOO_LARGE" -> body(code, "PERCENT", "10", null, "10000000000", START, END, 10);
+            case "END_DATE_TOO_FAR" -> body(code, "PERCENT", "10", null, "0", START, "+20000-01-01T00:00:00Z", 10);
+            case "START_DATE_TOO_OLD" -> body(code, "PERCENT", "10", null, "0", "1999-12-31T00:00:00Z", END, 10);
             default -> throw new IllegalArgumentException(scenario);
         };
 
