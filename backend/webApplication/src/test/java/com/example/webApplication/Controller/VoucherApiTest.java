@@ -104,7 +104,18 @@ class VoucherApiTest {
         admin(post(BASE).contentType(MediaType.APPLICATION_JSON)
                 .content(body(prefix + "C", "FREESHIP", "20000", null, "0", START, END, 10)))
             .andExpect(status().isCreated())
-            .andExpect(jsonPath("$.type").value("FREESHIP"));
+            .andExpect(jsonPath("$.type").value("FREESHIP"))
+            .andExpect(jsonPath("$.discountValue").value(0));
+    }
+
+    @Test
+    void freeShipNeedsNoDiscountValue() throws Exception {
+        String json = body(prefix + "A", "FREESHIP", "0", null, "0", START, END, 10)
+            .replace("\"discountValue\":0,", "");
+
+        admin(post(BASE).contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.discountValue").value(0));
     }
 
     @Test
@@ -130,7 +141,8 @@ class VoucherApiTest {
         "PERCENT_OVER_100", "PERCENT_ZERO", "PERCENT_MAX_NOT_POSITIVE",
         "FIXED_WITH_MAX_DISCOUNT", "FIXED_ZERO", "FREESHIP_NEGATIVE",
         "END_BEFORE_START", "END_EQUALS_START", "NEGATIVE_MIN_ORDER", "USAGE_LIMIT_ZERO",
-        "LOWERCASE_CODE", "CODE_WITH_SPACE", "CODE_TOO_LONG", "BLANK_CODE", "MISSING_TYPE"
+        "LOWERCASE_CODE", "CODE_WITH_SPACE", "CODE_TOO_LONG", "BLANK_CODE", "MISSING_TYPE",
+        "VALUE_TOO_LARGE", "MAX_DISCOUNT_TOO_LARGE", "MIN_ORDER_TOO_LARGE"
     })
     void invalidVoucherIsBadRequest(String scenario) throws Exception {
         String code = prefix + "A";
@@ -150,6 +162,9 @@ class VoucherApiTest {
             case "CODE_TOO_LONG" -> body(prefix + "X".repeat(30), "PERCENT", "10", null, "0", START, END, 10);
             case "BLANK_CODE" -> body("", "PERCENT", "10", null, "0", START, END, 10);
             case "MISSING_TYPE" -> body(code, null, "10", null, "0", START, END, 10);
+            case "VALUE_TOO_LARGE" -> body(code, "FIXED_AMOUNT", "10000000000", null, "0", START, END, 10);
+            case "MAX_DISCOUNT_TOO_LARGE" -> body(code, "PERCENT", "10", "10000000000", "0", START, END, 10);
+            case "MIN_ORDER_TOO_LARGE" -> body(code, "PERCENT", "10", null, "10000000000", START, END, 10);
             default -> throw new IllegalArgumentException(scenario);
         };
 
@@ -281,6 +296,19 @@ class VoucherApiTest {
             .andExpect(jsonPath("$.type").value("FIXED_AMOUNT"))
             .andExpect(jsonPath("$.discountValue").value(15000.0))
             .andExpect(jsonPath("$.usageLimit").value(20));
+    }
+
+    @Test
+    void updateKeepsActiveFlagAndStockWhenOmitted() throws Exception {
+        long id = insert(prefix + "A", "PERCENT", "10", null, "0", "2030-01-01", "2030-12-31", 7, 0, false);
+        String json = body(prefix + "A", "PERCENT", "20", null, "0", START, END, 99)
+            .replace(",\"usageLimit\":99,\"active\":true", "");
+
+        admin(put(BASE + "/" + id).contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.discountValue").value(20.0))
+            .andExpect(jsonPath("$.usageLimit").value(7))
+            .andExpect(jsonPath("$.active").value(false));
     }
 
     @Test

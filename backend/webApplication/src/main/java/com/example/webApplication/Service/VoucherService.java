@@ -36,7 +36,8 @@ public class VoucherService {
 
     private static final Pattern CODE_PATTERN = Pattern.compile("^[A-Z0-9]{1,30}$");
     private static final String DELETED_MARK = "__deleted_";
-    private static final int DEFAULT_USAGE_LIMIT = 100;
+    /** Lon nhat ma cot decimal(12,2) chua duoc. */
+    private static final BigDecimal MAX_AMOUNT = new BigDecimal("9999999999.99");
     private static final Set<String> SORT_FIELDS = Set.of(
         "code", "type", "discountValue", "minOrderAmount",
         "startDate", "endDate", "usedCount", "createdAt");
@@ -194,7 +195,13 @@ public class VoucherService {
 
         BigDecimal value = request.discountValue();
         BigDecimal maxDiscount = request.maxDiscountAmount();
-        if (value == null || value.signum() <= 0) {
+        if (type == VoucherType.FREESHIP) {
+            // Mien toan bo phi ship nen khong can nhap gia tri; luon luu 0
+            if (value != null && value.signum() < 0) {
+                throw new InvalidVoucherException("Discount value must not be negative");
+            }
+            value = BigDecimal.ZERO;
+        } else if (value == null || value.signum() <= 0) {
             throw new InvalidVoucherException("Discount value must be greater than zero");
         }
         if (type == VoucherType.PERCENT) {
@@ -213,12 +220,17 @@ public class VoucherService {
             throw new InvalidVoucherException("Minimum order amount must not be negative");
         }
 
+        requireStorable(value, "Discount value");
+        requireStorable(maxDiscount, "Max discount");
+        requireStorable(minOrder, "Minimum order amount");
+
         if (request.startDate() == null || request.endDate() == null
                 || !request.endDate().isAfter(request.startDate())) {
             throw new InvalidVoucherException("End date must be after start date");
         }
 
-        int usageLimit = request.usageLimit() == null ? DEFAULT_USAGE_LIMIT : request.usageLimit();
+        // Bo trong thi giu gia tri dang co (voucher moi: mac dinh cua entity)
+        int usageLimit = request.usageLimit() == null ? voucher.getUsageLimit() : request.usageLimit();
         if (usageLimit < 1) {
             throw new InvalidVoucherException("Usage limit must be at least 1");
         }
@@ -231,6 +243,14 @@ public class VoucherService {
         voucher.setStartDate(request.startDate());
         voucher.setEndDate(request.endDate());
         voucher.setUsageLimit(usageLimit);
-        voucher.setActive(request.active() == null || request.active());
+        if (request.active() != null) {
+            voucher.setActive(request.active());
+        }
+    }
+
+    private static void requireStorable(BigDecimal amount, String name) {
+        if (amount != null && amount.compareTo(MAX_AMOUNT) > 0) {
+            throw new InvalidVoucherException(name + " is too large");
+        }
     }
 }
