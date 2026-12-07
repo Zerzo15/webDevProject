@@ -21,6 +21,8 @@ import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import com.example.webApplication.Filter.CrsfCookieFilter;
 import com.example.webApplication.Filter.JWTFilter;
 
+import jakarta.servlet.http.HttpServletResponse;
+
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
@@ -52,6 +54,11 @@ public class SecurityConfiguration {
 
         httpSecurity.sessionManagement(session -> session
             .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+        );
+
+        httpSecurity.exceptionHandling(exceptions -> exceptions
+            .authenticationEntryPoint((request, response, ex) ->
+                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Unauthorized"))
         );
 
         httpSecurity.authorizeHttpRequests(request -> request
