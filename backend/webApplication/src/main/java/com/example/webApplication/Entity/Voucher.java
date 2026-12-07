@@ -2,8 +2,11 @@ package com.example.webApplication.Entity;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import org.hibernate.annotations.DynamicUpdate;
 import jakarta.persistence.*;
 
+/** DynamicUpdate: chi ghi cot da doi, de Admin sua khong ghi de used_count do viec dat hang tang. */
+@DynamicUpdate
 @Entity
 @Table(
     name = "vouchers",
