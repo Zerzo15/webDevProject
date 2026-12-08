@@ -253,7 +253,7 @@ class OrderProgressApiTest {
     }
 
     private ResultActions cancel(String email, long id) throws Exception {
-        return send(email, "CUSTOMER", "/api/orders/" + id + "/cancel", "");
+        return send(email, "CUSTOMER", "/api/orders/" + id + "/cancel", "{\"reasonCode\":\"CHANGED_MIND\"}");
     }
 
     private static int statusOf(ResultActions result) {
