@@ -22,6 +22,8 @@ import jakarta.persistence.LockModeType;
  */
 public interface VoucherRepo extends JpaRepository<Voucher, Long>, JpaSpecificationExecutor<Voucher> {
 
+    Optional<Voucher> findByCode(String code);
+
     boolean existsByCode(String code);
 
     boolean existsByCodeAndIdNot(String code, long id);
