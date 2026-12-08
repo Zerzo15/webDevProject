@@ -16,7 +16,7 @@ class OrderTransitionRulesTest {
 
     private final OrderTransitionRules rules = new OrderTransitionRules();
 
-    /** Duyet het 6 x 6 x 3 to hop: chi dung cac dong duoi day duoc phep. */
+    /** Duyet het moi to hop trang thai va vai tro: chi dung cac dong duoi day duoc phep. */
     @Test
     void allowsExactlyTheAgreedTransitions() {
         Set<String> expected = Set.of(
@@ -27,11 +27,15 @@ class OrderTransitionRulesTest {
             key(PENDING_CONFIRMATION, CANCELLED, ADMIN),
             key(AWAITING_PICKUP, SHIPPING, STAFF),
             key(AWAITING_PICKUP, SHIPPING, ADMIN),
+            key(AWAITING_PICKUP, CANCELLED, CUSTOMER),
             key(AWAITING_PICKUP, CANCELLED, STAFF),
             key(AWAITING_PICKUP, CANCELLED, ADMIN),
             key(SHIPPING, DELIVERED, STAFF),
             key(SHIPPING, DELIVERED, ADMIN),
-            key(DELIVERED, COMPLETED, CUSTOMER));
+            key(DELIVERED, COMPLETED, CUSTOMER),
+            key(SHIPPING, RETURNING, CUSTOMER),
+            key(RETURNING, CANCELLED, STAFF),
+            key(RETURNING, CANCELLED, ADMIN));
 
         Set<String> actual = new HashSet<>();
         for (OrderStatus from : OrderStatus.values()) {
