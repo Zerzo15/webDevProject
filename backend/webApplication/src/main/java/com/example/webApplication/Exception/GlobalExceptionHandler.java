@@ -60,11 +60,6 @@ public class GlobalExceptionHandler {
         return createErrorResponse(HttpStatus.BAD_REQUEST, "Invalid user administration operation", ex.getMessage());
     }
 
-    @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<ErrorResponse> handleAccessDeniedException(AccessDeniedException ex) {
-        return createErrorResponse(HttpStatus.FORBIDDEN, "Access denied", "You do not have permission to perform this action");
-    }
-
     @ExceptionHandler(InvalidVoucherException.class)
     public ResponseEntity<ErrorResponse> handleInvalidVoucher(InvalidVoucherException ex) {
         return createErrorResponse(HttpStatus.BAD_REQUEST, "Invalid voucher", ex.getMessage());
