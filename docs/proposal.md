@@ -258,14 +258,15 @@ Chi tiết ở [`codebase.md`](codebase.md) mục 4. Phần áp dụng trong MVP
 
 Máy trạng thái chặt, một nơi duy nhất đổi trạng thái (`OrderStateMachine`), mọi lần đổi ghi `order_status_history` (ai, lúc nào, lý do).
 
-`Chờ xác nhận → Chờ lấy hàng → Đang giao hàng → Đã giao hàng → Hoàn tất`, và `Đã hủy`.
+`Chờ xác nhận → Chờ lấy hàng → Đang giao hàng → Đã giao hàng → Hoàn tất`, và `Đã hủy`. Hủy khi đang giao thì đơn qua `Đang hoàn hàng` trước khi sang `Đã hủy`.
 
 | Quy tắc | MVP |
 |---|---|
 | Đơn COD tạo thẳng ở `Chờ xác nhận` | ✔ |
-| Khách hủy tự do khi `Chờ xác nhận` | ✔ |
-| Từ `Chờ lấy hàng` trở đi khách không tự hủy; Admin/Staff hủy được trước khi xuất kho | ✔ |
-| Từ `Đang giao hàng` không hủy được | ✔ |
+| Khách tự hủy được khi `Chờ xác nhận` hoặc `Chờ lấy hàng`; kho được trả ngay | ✔ |
+| Khách hủy khi `Đang giao hàng`: đơn sang `Đang hoàn hàng`, kho chỉ trả khi shop nhận lại hàng | ✔ |
+| Admin/Staff hủy được trước khi giao; giao thất bại thì chuyển `Đang hoàn hàng` | ✔ |
+| Voucher chỉ được trả lại khi việc hủy do shop khởi xướng; khách tự hủy thì mất voucher | ✔ |
 | Khách bấm "Đã nhận" để sang `Hoàn tất` | ✔ |
 | Tự hoàn tất sau N = 7 ngày | [NC] |
 | Bước `Chờ thanh toán` (VietQR) | [BỎ] |
