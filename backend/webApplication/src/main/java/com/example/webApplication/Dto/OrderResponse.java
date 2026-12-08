@@ -5,8 +5,9 @@ import java.time.Instant;
 import java.util.List;
 
 import com.example.webApplication.Entity.OrderStatus;
+import com.fasterxml.jackson.annotation.JsonInclude;
 
-/** Chi tiet mot don. Lich su khong kem nguoi thao tac de khong lo email nhan vien. */
+/** Chi tiet mot don. changedBy chi co o API quan tri, de khong lo email nhan vien cho khach. */
 public record OrderResponse(
     long id,
     OrderStatus status,
@@ -30,6 +31,7 @@ public record OrderResponse(
                        BigDecimal unitPrice, int quantity, BigDecimal lineTotal) {
     }
 
-    public record Step(OrderStatus from, OrderStatus to, Instant changedAt, String reason) {
+    public record Step(OrderStatus from, OrderStatus to, Instant changedAt, String reason,
+                       @JsonInclude(JsonInclude.Include.NON_NULL) String changedBy) {
     }
 }
