@@ -11,6 +11,8 @@ import { Badge, EmptyState, Skeleton, Spinner, Toast } from './components/ui/Fee
 import { ConfirmDialog } from './components/ui/Modal';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { CategoriesPage } from './pages/admin/CategoriesPage';
+import { ProductsPage } from './pages/admin/ProductsPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RegisterPage } from './pages/RegisterPage';
 import { VerifyOtpPage } from './pages/VerifyOtpPage';

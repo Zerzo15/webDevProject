@@ -2,6 +2,7 @@ package com.example.webApplication.Exception;
 
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -13,6 +14,10 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+
+import com.example.webApplication.Dto.CatalogErrorResponse;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @RestControllerAdvice
@@ -173,6 +178,50 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException ex) {
         return createErrorResponse(HttpStatus.FORBIDDEN, "Access denied", "You do not have permission");
+    }
+
+    @ExceptionHandler(InvalidCatalogRequestException.class)
+    public ResponseEntity<CatalogErrorResponse> handleInvalidCatalogRequest(InvalidCatalogRequestException ex) {
+        return ResponseEntity.badRequest().body(new CatalogErrorResponse(
+            Timestamp.valueOf(LocalDateTime.now()),
+            String.valueOf(HttpStatus.BAD_REQUEST.value()),
+            "Invalid catalog request",
+            ex.getMessage(),
+            ex.getErrors()
+        ));
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<CatalogErrorResponse> handleUploadTooLarge(MaxUploadSizeExceededException ex) {
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(new CatalogErrorResponse(
+            Timestamp.valueOf(LocalDateTime.now()),
+            String.valueOf(HttpStatus.PAYLOAD_TOO_LARGE.value()),
+            "Upload too large",
+            "Image must be at most 2 MB",
+            Map.of("file", "Image must be at most 2 MB")
+        ));
+    }
+
+    @ExceptionHandler(MultipartException.class)
+    public ResponseEntity<CatalogErrorResponse> handleMultipart(MultipartException ex) {
+        return ResponseEntity.badRequest().body(new CatalogErrorResponse(
+            Timestamp.valueOf(LocalDateTime.now()),
+            String.valueOf(HttpStatus.BAD_REQUEST.value()),
+            "Invalid upload",
+            "The uploaded file could not be read",
+            Map.of("file", "The uploaded file could not be read")
+        ));
+    }
+
+    @ExceptionHandler(CatalogConflictException.class)
+    public ResponseEntity<CatalogErrorResponse> handleCatalogConflict(CatalogConflictException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new CatalogErrorResponse(
+            Timestamp.valueOf(LocalDateTime.now()),
+            String.valueOf(HttpStatus.CONFLICT.value()),
+            "Catalog conflict",
+            ex.getMessage(),
+            Map.of()
+        ));
     }
 
     private ResponseEntity<ErrorResponse> createErrorResponse(HttpStatus status, String error, String message) {
