@@ -1,0 +1,89 @@
+package com.example.webApplication.Controller;
+
+import java.util.List;
+
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.example.webApplication.Dto.CancelOrderRequest;
+import com.example.webApplication.Dto.OrderResponse;
+import com.example.webApplication.Dto.OrderSummaryResponse;
+import com.example.webApplication.Dto.PageResponse;
+import com.example.webApplication.Dto.PlaceOrderRequest;
+import com.example.webApplication.Entity.OrderStatus;
+import com.example.webApplication.Service.order.OrderCancellationService;
+import com.example.webApplication.Service.order.OrderPlacementService;
+import com.example.webApplication.Service.order.OrderViewService;
+import com.example.webApplication.Utility.PaginationUtils;
+
+import jakarta.servlet.http.HttpServletRequest;
+
+/** Don hang cua khach: dat, xem, huy. */
+@RestController
+@RequestMapping("/api/orders")
+@PreAuthorize("hasRole('CUSTOMER')")
+public class OrderController {
+
+    private final OrderPlacementService placementService;
+    private final OrderViewService viewService;
+    private final OrderCancellationService cancellationService;
+
+    public OrderController(OrderPlacementService placementService, OrderViewService viewService,
+                           OrderCancellationService cancellationService) {
+        this.placementService = placementService;
+        this.viewService = viewService;
+        this.cancellationService = cancellationService;
+    }
+
+    /** 201 khi tao don moi; 200 khi gui lai cung Idempotency-Key. */
+    @PostMapping
+    public ResponseEntity<OrderResponse> place(Authentication authentication,
+            @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey,
+            @RequestBody PlaceOrderRequest request) {
+        OrderPlacementService.Placed placed =
+            placementService.place(authentication.getName(), idempotencyKey, request);
+        return ResponseEntity.status(placed.created() ? HttpStatus.CREATED : HttpStatus.OK).body(placed.order());
+    }
+
+    @GetMapping
+    public PageResponse<OrderSummaryResponse> list(Authentication authentication,
+            @RequestParam(required = false) OrderStatus status,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size,
+            HttpServletRequest request) {
+        // Doc truc tiep tu request: @RequestParam List<String> se tach "createdAt,asc" thanh 2 gia tri
+        String[] sortValues = request.getParameterValues("sort");
+        Pageable pageable = PaginationUtils.createPageable(
+            page, size, sortValues == null ? null : List.of(sortValues));
+        if (pageable.getSort().isUnsorted()) {
+            pageable = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
+                Sort.by(Sort.Direction.DESC, "createdAt", "id"));
+        }
+        return viewService.myOrders(authentication.getName(), status, pageable);
+    }
+
+    @GetMapping("/{id}")
+    public OrderResponse get(Authentication authentication, @PathVariable long id) {
+        return viewService.myOrder(authentication.getName(), id);
+    }
+
+    @PostMapping("/{id}/cancel")
+    public OrderResponse cancel(Authentication authentication, @PathVariable long id,
+                                @RequestBody(required = false) CancelOrderRequest request) {
+        return cancellationService.cancelByCustomer(authentication.getName(), id,
+            request == null ? null : request.reason());
+    }
+}

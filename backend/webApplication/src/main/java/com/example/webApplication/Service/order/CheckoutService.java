@@ -1,5 +1,7 @@
 package com.example.webApplication.Service.order;
 
+import java.util.List;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,6 +31,12 @@ public class CheckoutService {
 
     @Transactional(readOnly = true)
     public CheckoutPreviewResponse preview(String email, String voucherCode) {
+        Quote quote = quote(email, voucherCode);
+        return CheckoutPreviewResponse.from(quote.items(), quote.pricing());
+    }
+
+    /** Bao gia tu gio hien tai. Xem truoc va dat hang dung chung de hai noi ra cung mot so. */
+    Quote quote(String email, String voucherCode) {
         CartResponse cart = cartService.getCart(email);
         if (cart.items().isEmpty()) {
             throw new InvalidCartRequestException("Cart is empty");
@@ -37,7 +45,10 @@ public class CheckoutService {
 
         OrderPricing pricing = pricingService.price(
             userService.getByEmail(email).getId(), cart.subtotal(), voucherCode);
-        return CheckoutPreviewResponse.from(cart.items(), pricing);
+        return new Quote(cart.items(), pricing);
+    }
+
+    record Quote(List<CartItemResponse> items, OrderPricing pricing) {
     }
 
     /** Mot mon khong mua duoc thi bao loi, khong am tham bo ra khoi don. */

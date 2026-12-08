@@ -71,6 +71,16 @@ public class GlobalExceptionHandler {
         return createErrorResponse(HttpStatus.CONFLICT, "Voucher not applicable", ex.getMessage());
     }
 
+    @ExceptionHandler(InvalidCheckoutException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidCheckout(InvalidCheckoutException ex) {
+        return createErrorResponse(HttpStatus.BAD_REQUEST, "Invalid checkout", ex.getMessage());
+    }
+
+    @ExceptionHandler(PriceChangedException.class)
+    public ResponseEntity<ErrorResponse> handlePriceChanged(PriceChangedException ex) {
+        return createErrorResponse(HttpStatus.CONFLICT, "Price changed", ex.getMessage());
+    }
+
     // Sai kieu du lieu tren duong dan hoac tham so, VD: /api/orders/abc
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
