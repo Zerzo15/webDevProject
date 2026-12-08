@@ -13,7 +13,10 @@ import org.springframework.stereotype.Component;
 import com.example.webApplication.Entity.OrderStatus;
 import com.example.webApplication.Entity.UserRoleStatus;
 
-/** Bang chuyen trang thai don hang (proposal 6.1). Chi tra loi cau hoi, khong doi du lieu. */
+/**
+ * Bang chuyen trang thai don hang (proposal 6.1). Chi tra loi cau hoi, khong doi du lieu.
+ * Khac proposal theo chot cua nhom hang: khach huy duoc ca khi shop da xac nhan va dang giao.
+ */
 @Component
 public class OrderTransitionRules {
 
@@ -25,9 +28,11 @@ public class OrderTransitionRules {
         allow(PENDING_CONFIRMATION, AWAITING_PICKUP, EnumSet.of(STAFF, ADMIN));
         allow(PENDING_CONFIRMATION, CANCELLED, EnumSet.of(CUSTOMER, STAFF, ADMIN));
         allow(AWAITING_PICKUP, SHIPPING, EnumSet.of(STAFF, ADMIN));
-        allow(AWAITING_PICKUP, CANCELLED, EnumSet.of(STAFF, ADMIN));
+        allow(AWAITING_PICKUP, CANCELLED, EnumSet.of(CUSTOMER, STAFF, ADMIN));
         allow(SHIPPING, DELIVERED, EnumSet.of(STAFF, ADMIN));
         allow(DELIVERED, COMPLETED, EnumSet.of(CUSTOMER));
+        allow(SHIPPING, RETURNING, EnumSet.of(CUSTOMER));
+        allow(RETURNING, CANCELLED, EnumSet.of(STAFF, ADMIN));
     }
 
     /** Co duong di tu from sang to hay khong, chua xet vai tro. */

@@ -3,16 +3,22 @@ package com.example.webApplication.Exception;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
-@RestControllerAdvice 
+@RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleResourceNotFoundException(ResourceNotFoundException ex) {
@@ -54,9 +60,63 @@ public class GlobalExceptionHandler {
         return createErrorResponse(HttpStatus.FORBIDDEN, "Access denied", "You do not have permission to perform this action");
     }
 
+    @ExceptionHandler(InvalidVoucherException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidVoucher(InvalidVoucherException ex) {
+        return createErrorResponse(HttpStatus.BAD_REQUEST, "Invalid voucher", ex.getMessage());
+    }
+
+    @ExceptionHandler(VoucherConflictException.class)
+    public ResponseEntity<ErrorResponse> handleVoucherConflict(VoucherConflictException ex) {
+        return createErrorResponse(HttpStatus.CONFLICT, "Voucher conflict", ex.getMessage());
+    }
+
+    /** message la ma ly do (VD: VOUCHER_EXPIRED) de giao dien tu dich. */
+    @ExceptionHandler(VoucherNotApplicableException.class)
+    public ResponseEntity<ErrorResponse> handleVoucherNotApplicable(VoucherNotApplicableException ex) {
+        return createErrorResponse(HttpStatus.CONFLICT, "Voucher not applicable", ex.getMessage());
+    }
+
+    @ExceptionHandler(InvalidCheckoutException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidCheckout(InvalidCheckoutException ex) {
+        return createErrorResponse(HttpStatus.BAD_REQUEST, "Invalid checkout", ex.getMessage());
+    }
+
+    @ExceptionHandler(PriceChangedException.class)
+    public ResponseEntity<ErrorResponse> handlePriceChanged(PriceChangedException ex) {
+        return createErrorResponse(HttpStatus.CONFLICT, "Price changed", ex.getMessage());
+    }
+
+    @ExceptionHandler(InvalidOrderRequestException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidOrderRequest(InvalidOrderRequestException ex) {
+        return createErrorResponse(HttpStatus.BAD_REQUEST, "Invalid order request", ex.getMessage());
+    }
+
+    // Sai kieu du lieu tren duong dan hoac tham so, VD: /api/orders/abc
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        return createErrorResponse(HttpStatus.BAD_REQUEST, "Invalid request", "Invalid value for " + ex.getName());
+    }
+
+    // Body khong doc duoc, VD: JSON thieu dau ngoac
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorResponse> handleUnreadableBody(HttpMessageNotReadableException ex) {
+        return createErrorResponse(HttpStatus.BAD_REQUEST, "Invalid request", "Request body is not valid");
+    }
+
+    /**
+     * Loi con lai. Khong gui ex.getMessage() ra ngoai vi co the lo ten bang, ten lop.
+     * Loi san cua Spring (sai phuong thuc, thieu tham so, sai duong dan) giu nguyen ma 4xx.
+     */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleException(Exception ex) {
-        return createErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred", ex.getMessage());
+        if (ex instanceof org.springframework.web.ErrorResponse springError
+                && springError.getStatusCode().is4xxClientError()) {
+            HttpStatus status = HttpStatus.valueOf(springError.getStatusCode().value());
+            return createErrorResponse(status, "Invalid request", status.getReasonPhrase());
+        }
+        log.error("Unexpected error", ex);
+        return createErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR,
+                "An unexpected error occurred", "Please try again later");
     }
 
     @ExceptionHandler(BadCredentialsException.class)
@@ -102,6 +162,22 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(InsufficientStockException.class)
     public ResponseEntity<ErrorResponse> handleInsufficientStock(InsufficientStockException ex) {
         return createErrorResponse(HttpStatus.CONFLICT, "Insufficient stock", ex.getMessage());
+    }
+
+    @ExceptionHandler(InvalidCartRequestException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidCartRequest(InvalidCartRequestException ex) {
+        return createErrorResponse(HttpStatus.BAD_REQUEST, "Invalid cart request", ex.getMessage());
+    }
+
+    @ExceptionHandler(ProductUnavailableException.class)
+    public ResponseEntity<ErrorResponse> handleProductUnavailable(ProductUnavailableException ex) {
+        return createErrorResponse(HttpStatus.CONFLICT, "Product unavailable", ex.getMessage());
+    }
+
+    // Neu thieu, handler Exception chung se bien loi sai vai tro cua @PreAuthorize thanh 500
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException ex) {
+        return createErrorResponse(HttpStatus.FORBIDDEN, "Access denied", "You do not have permission");
     }
 
     private ResponseEntity<ErrorResponse> createErrorResponse(HttpStatus status, String error, String message) {

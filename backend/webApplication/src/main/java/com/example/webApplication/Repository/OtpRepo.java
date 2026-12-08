@@ -28,5 +28,7 @@ public interface OtpRepo extends JpaRepository<OtpCode, Long>{
     @Query("DELETE FROM OtpCode o WHERE o.email = :email AND o.id <> :keepId")
     int deleteOtherCodesForEmail(@Param("email") String email, @Param("keepId") Long keepId);
 
-    void deleteByExpiresAtBefore(Instant now);
+    @Modifying
+    @Query("DELETE FROM OtpCode o WHERE o.expiresAt < :now")
+    int deleteByExpiresAtBefore(@Param("now") Instant now);
 }

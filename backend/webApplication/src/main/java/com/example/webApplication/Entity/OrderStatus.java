@@ -6,5 +6,7 @@ public enum OrderStatus {
     SHIPPING,
     DELIVERED,
     COMPLETED,
-    CANCELLED
+    CANCELLED,
+    /** Khach huy khi dang giao: hang dang quay ve, shop nhan lai thi moi CANCELLED. */
+    RETURNING
 }

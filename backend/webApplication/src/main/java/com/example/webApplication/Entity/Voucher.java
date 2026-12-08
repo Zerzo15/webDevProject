@@ -2,8 +2,11 @@ package com.example.webApplication.Entity;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import org.hibernate.annotations.DynamicUpdate;
 import jakarta.persistence.*;
 
+/** DynamicUpdate: chi ghi cot da doi, de Admin sua khong ghi de claimed_count/used_count do khach lam tang. */
+@DynamicUpdate
 @Entity
 @Table(
     name = "vouchers",
@@ -46,6 +49,10 @@ public class Voucher extends Auditable {
     @Column(name = "used_count", nullable = false)
     private int usedCount = 0;
 
+    /** So phieu khach da nhan; kho con lai = usageLimit - claimedCount. */
+    @Column(name = "claimed_count", nullable = false)
+    private int claimedCount = 0;
+
     @Column(name = "is_active", nullable = false)
     private boolean isActive = true;
 
@@ -69,6 +76,8 @@ public class Voucher extends Auditable {
     public void setUsageLimit(int usageLimit) { this.usageLimit = usageLimit; }
     public int getUsedCount() { return usedCount; }
     public void setUsedCount(int usedCount) { this.usedCount = usedCount; }
+    public int getClaimedCount() { return claimedCount; }
+    public void setClaimedCount(int claimedCount) { this.claimedCount = claimedCount; }
     public boolean isActive() { return isActive; }
     public void setActive(boolean active) { isActive = active; }
 }
