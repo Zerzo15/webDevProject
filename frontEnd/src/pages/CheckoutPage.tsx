@@ -1,39 +1,90 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 
+import { getApiErrorCode } from '../api/errorUtils';
+import { newIdempotencyKey, placeOrder, type PlacedOrder } from '../api/orderApi';
+import { normalizePhone } from '../api/validators';
 import {
   getMyVouchers, previewCheckout, serverMessage,
   type CheckoutPreview, type VoucherCardData,
 } from '../api/voucherApi';
+import { useAuth } from '../auth/AuthContext';
+import { Button } from '../components/ui/Button';
 import { Spinner } from '../components/ui/Feedback';
+import { Input, Textarea } from '../components/ui/FormControls';
 import { VoucherPicker } from '../components/voucher/VoucherPicker';
 import { money } from '../components/voucher/voucherText';
 
 const MESSAGES: Record<string, string> = {
   'Cart is empty': 'Giỏ hàng đang trống.',
+  PRICE_CHANGED: 'Giá đã thay đổi. Hãy xem lại tổng tiền rồi đặt lại.',
   VOUCHER_NOT_CLAIMED: 'Voucher này không còn trong ví của bạn.',
+  VOUCHER_INACTIVE: 'Voucher đã ngừng áp dụng.',
+  VOUCHER_NOT_STARTED: 'Voucher chưa đến ngày áp dụng.',
   VOUCHER_EXPIRED: 'Voucher đã hết hạn.',
+  VOUCHER_USAGE_LIMIT_REACHED: 'Voucher đã hết lượt dùng.',
   VOUCHER_MIN_ORDER_NOT_MET: 'Đơn hàng chưa đạt mức tối thiểu của voucher.',
 };
 
-const explain = (error: unknown) =>
-  MESSAGES[serverMessage(error)] ?? 'Không tính được đơn hàng. Hãy kiểm tra lại giỏ hàng.';
+/** Hai lỗi này có câu tiếng Anh kèm id biến thể nên tra theo mã lỗi. */
+const CODE_MESSAGES: Record<string, string> = {
+  'Insufficient stock': 'Có món không còn đủ hàng. Hãy kiểm tra lại giỏ hàng.',
+  'Product unavailable': 'Có sản phẩm đã ngừng bán. Hãy kiểm tra lại giỏ hàng.',
+};
 
-/** Xem trước đơn hàng và chọn voucher. Nút đặt hàng thuộc phần đặt hàng (D3-5). */
+const explain = (error: unknown, fallback = 'Không tính được đơn hàng. Hãy kiểm tra lại giỏ hàng.') =>
+  MESSAGES[serverMessage(error)] ?? CODE_MESSAGES[getApiErrorCode(error) ?? ''] ?? fallback;
+
+const PHONE = /^(0|\+84)\d{9}$/;
+
+type Shipping = { recipientName: string; phone: string; address: string; note: string };
+type FieldErrors = Partial<Record<keyof Shipping, string>>;
+
+function validate(shipping: Shipping): FieldErrors {
+  const errors: FieldErrors = {};
+  if (!shipping.recipientName.trim()) errors.recipientName = 'Vui lòng nhập tên người nhận.';
+  if (!PHONE.test(normalizePhone(shipping.phone))) {
+    errors.phone = 'Số di động Việt Nam: 0 hoặc +84, rồi 9 chữ số.';
+  }
+  if (!shipping.address.trim()) errors.address = 'Vui lòng nhập địa chỉ giao hàng.';
+  return errors;
+}
+
+/** Xem trước đơn, chọn voucher và đặt hàng COD. */
 export function CheckoutPage() {
+  const { user } = useAuth();
   const [preview, setPreview] = useState<CheckoutPreview | null>(null);
   const [vouchers, setVouchers] = useState<VoucherCardData[]>([]);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [shipping, setShipping] = useState<Shipping>({
+    recipientName: user?.fullName ?? '',
+    phone: user?.phone ?? '',
+    address: '',
+    note: '',
+  });
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [placing, setPlacing] = useState(false);
+  const [placed, setPlaced] = useState<PlacedOrder | null>(null);
+  // Một lần vào trang là một lần mua: bấm lại sau khi rớt mạng vẫn dùng key cũ
+  const [idempotencyKey] = useState(newIdempotencyKey);
+  // Chặn cú bấm thứ hai đến trước khi nút kịp bị khóa
+  const sending = useRef(false);
+
+  const loadVouchers = useCallback(
+    () => getMyVouchers()
+      .then(setVouchers)
+      .catch(() => setError('Không tải được ví voucher.')),
+    [],
+  );
 
   useEffect(() => {
     previewCheckout(null)
       .then(setPreview)
       .catch((cause) => setError(explain(cause)))
       .finally(() => setBusy(false));
-    getMyVouchers()
-      .then(setVouchers)
-      .catch(() => setError('Không tải được ví voucher.'));
-  }, []);
+    void loadVouchers();
+  }, [loadVouchers]);
 
   const select = async (code: string | null) => {
     setBusy(true);
@@ -47,11 +98,83 @@ export function CheckoutPage() {
     }
   };
 
+  /** Đặt hàng bị từ chối: tính lại để khách thấy đúng số hiện tại trước khi bấm tiếp. */
+  const refreshPreview = async (code: string | null) => {
+    try {
+      setPreview(await previewCheckout(code));
+    } catch {
+      try {
+        setPreview(await previewCheckout(null)); // voucher hỏng thì bỏ voucher
+      } catch {
+        setPreview(null); // giỏ không còn mua được
+      }
+    }
+    await loadVouchers();
+  };
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!preview || sending.current) return;
+    const errors = validate(shipping);
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) return;
+
+    sending.current = true;
+    setPlacing(true);
+    setError(null);
+    try {
+      setPlaced(await placeOrder({
+        recipientName: shipping.recipientName.trim(),
+        phone: normalizePhone(shipping.phone),
+        address: shipping.address.trim(),
+        note: shipping.note.trim() || null,
+        voucherCode: preview.voucherCode,
+        expectedTotal: preview.total,
+      }, idempotencyKey));
+    } catch (cause) {
+      setError(explain(cause, 'Chưa đặt được hàng. Hãy thử lại.'));
+      await refreshPreview(preview.voucherCode);
+    } finally {
+      sending.current = false;
+      setPlacing(false);
+    }
+  };
+
+  const field = (name: keyof Shipping) => ({
+    'aria-label': FIELD_LABELS[name],
+    label: FIELD_LABELS[name],
+    value: shipping[name],
+    error: fieldErrors[name],
+    disabled: placing,
+    onChange: (event: { target: { value: string } }) => {
+      setShipping((current) => ({ ...current, [name]: event.target.value }));
+      setFieldErrors((current) => ({ ...current, [name]: undefined }));
+    },
+  });
+
+  if (placed) {
+    return (
+      <div className="mx-auto max-w-2xl space-y-4 p-4 sm:p-6">
+        <h1 className="text-2xl font-bold">Đặt hàng thành công</h1>
+        <p>Mã đơn của bạn là <strong>#{placed.id}</strong>.</p>
+        <p className="text-sm text-neutral-600">
+          Thanh toán {money(placed.total)} khi nhận hàng. Giao đến {placed.recipientName}, {placed.address}.
+        </p>
+        <Link to="/products" className="inline-flex min-h-[44px] items-center underline">
+          Tiếp tục mua sắm
+        </Link>
+      </div>
+    );
+  }
+
   return (
-    <div className="mx-auto max-w-2xl space-y-6 p-6">
+    <div className="mx-auto max-w-2xl space-y-6 p-4 sm:p-6">
       <h1 className="text-2xl font-bold">Thanh toán</h1>
-      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+      {!preview && error && <p role="alert" className="text-sm text-red-600">{error}</p>}
       {busy && !preview && <Spinner />}
+      {!busy && !preview && (
+        <Link to="/cart" className="inline-flex min-h-[44px] items-center underline">Về giỏ hàng</Link>
+      )}
       {preview && (
         <>
           <ul className="divide-y divide-neutral-200 border-y border-neutral-200">
@@ -64,7 +187,7 @@ export function CheckoutPage() {
           </ul>
 
           <VoucherPicker vouchers={vouchers} subtotal={preview.subtotal}
-            selected={preview.voucherCode} disabled={busy} onSelect={(code) => void select(code)} />
+            selected={preview.voucherCode} disabled={busy || placing} onSelect={(code) => void select(code)} />
 
           <dl className="space-y-1 text-sm">
             <Row label="Tiền hàng" value={money(preview.subtotal)} />
@@ -76,11 +199,31 @@ export function CheckoutPage() {
               <dd>{money(preview.total)}</dd>
             </div>
           </dl>
+
+          <form className="space-y-4" noValidate onSubmit={(event) => void submit(event)}>
+            <h2 className="text-lg font-bold">Thông tin giao hàng</h2>
+            <Input {...field('recipientName')} maxLength={100} autoComplete="name" />
+            <Input {...field('phone')} type="tel" autoComplete="tel" />
+            <Textarea {...field('address')} maxLength={500} autoComplete="street-address" />
+            <Textarea {...field('note')} maxLength={500} />
+            {/* Đặt cạnh nút: khách đang ở cuối trang vẫn thấy vì sao đơn bị từ chối */}
+            {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+            <Button type="submit" className="w-full" disabled={busy || placing}>
+              {placing ? 'Đang đặt hàng…' : `Đặt hàng (${money(preview.total)})`}
+            </Button>
+          </form>
         </>
       )}
     </div>
   );
 }
+
+const FIELD_LABELS: Record<keyof Shipping, string> = {
+  recipientName: 'Người nhận',
+  phone: 'Số điện thoại',
+  address: 'Địa chỉ',
+  note: 'Ghi chú (không bắt buộc)',
+};
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
