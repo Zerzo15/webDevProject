@@ -1,0 +1,35 @@
+package com.example.webApplication.Dto;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+
+import com.example.webApplication.Entity.OrderStatus;
+
+/** Chi tiet mot don. Lich su khong kem nguoi thao tac de khong lo email nhan vien. */
+public record OrderResponse(
+    long id,
+    OrderStatus status,
+    Instant createdAt,
+    String recipientName,
+    String recipientPhone,
+    String address,
+    String note,
+    String paymentMethod,
+    String trackingCode,
+    List<Line> items,
+    BigDecimal subtotal,
+    BigDecimal shippingFee,
+    String voucherCode,
+    BigDecimal discountAmount,
+    BigDecimal shippingDiscount,
+    BigDecimal total,
+    List<Step> history
+) {
+    public record Line(long variantId, String productName, String size, String color,
+                       BigDecimal unitPrice, int quantity, BigDecimal lineTotal) {
+    }
+
+    public record Step(OrderStatus from, OrderStatus to, Instant changedAt, String reason) {
+    }
+}

@@ -7,7 +7,8 @@ public class VoucherNotApplicableException extends RuntimeException {
         VOUCHER_NOT_STARTED,
         VOUCHER_EXPIRED,
         VOUCHER_USAGE_LIMIT_REACHED,
-        VOUCHER_MIN_ORDER_NOT_MET
+        VOUCHER_MIN_ORDER_NOT_MET,
+        VOUCHER_NOT_CLAIMED
     }
 
     private final Reason reason;

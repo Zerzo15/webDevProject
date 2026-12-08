@@ -12,6 +12,7 @@ public class WebApplication {
 
 		Dotenv.configure()
 			.directory("./")
+			.ignoreIfMissing()
 			.systemProperties()
 			.load();
 			

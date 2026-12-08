@@ -47,6 +47,15 @@ public class Order extends Auditable {
     @Column(name = "shipping_address_text", nullable = false, columnDefinition = "TEXT")
     private String shippingAddressText;
 
+    @Column(name = "recipient_name", length = 100)
+    private String recipientName;
+
+    @Column(name = "recipient_phone", length = 20)
+    private String recipientPhone;
+
+    @Column(length = 500)
+    private String note;
+
     @Column(name = "tracking_code", length = 100)
     private String trackingCode;
 
@@ -73,6 +82,12 @@ public class Order extends Auditable {
     public void setPaymentMethod(String paymentMethod) { this.paymentMethod = paymentMethod; }
     public String getShippingAddressText() { return shippingAddressText; }
     public void setShippingAddressText(String shippingAddressText) { this.shippingAddressText = shippingAddressText; }
+    public String getRecipientName() { return recipientName; }
+    public void setRecipientName(String recipientName) { this.recipientName = recipientName; }
+    public String getRecipientPhone() { return recipientPhone; }
+    public void setRecipientPhone(String recipientPhone) { this.recipientPhone = recipientPhone; }
+    public String getNote() { return note; }
+    public void setNote(String note) { this.note = note; }
     public String getTrackingCode() { return trackingCode; }
     public void setTrackingCode(String trackingCode) { this.trackingCode = trackingCode; }
     public String getIdempotencyKey() { return idempotencyKey; }

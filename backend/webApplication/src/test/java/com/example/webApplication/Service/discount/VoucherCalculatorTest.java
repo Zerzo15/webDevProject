@@ -52,9 +52,9 @@ class VoucherCalculatorTest {
     }
 
     @Test
-    void freeShipNeverExceedsShippingFee() {
-        assertResult(voucher(FREESHIP, "20000"), "200000", "30000", "0", "20000");
-        assertResult(voucher(FREESHIP, "999999"), "200000", "30000", "0", "30000");
+    void freeShipWaivesTheWholeShippingFee() {
+        assertResult(voucher(FREESHIP, "0"), "200000", "30000", "0", "30000");
+        assertResult(voucher(FREESHIP, "0"), "200000", "0", "0", "0");
     }
 
     // --- Dieu kien ap dung ---
