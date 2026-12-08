@@ -59,6 +59,12 @@ public class GlobalExceptionHandler {
         return createErrorResponse(HttpStatus.CONFLICT, "Voucher conflict", ex.getMessage());
     }
 
+    /** message la ma ly do (VD: VOUCHER_EXPIRED) de giao dien tu dich. */
+    @ExceptionHandler(VoucherNotApplicableException.class)
+    public ResponseEntity<ErrorResponse> handleVoucherNotApplicable(VoucherNotApplicableException ex) {
+        return createErrorResponse(HttpStatus.CONFLICT, "Voucher not applicable", ex.getMessage());
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleException(Exception ex) {
         return createErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred", ex.getMessage());
