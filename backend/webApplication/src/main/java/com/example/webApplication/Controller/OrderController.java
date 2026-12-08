@@ -26,6 +26,7 @@ import com.example.webApplication.Dto.PlaceOrderRequest;
 import com.example.webApplication.Entity.OrderStatus;
 import com.example.webApplication.Service.order.OrderCancellationService;
 import com.example.webApplication.Service.order.OrderPlacementService;
+import com.example.webApplication.Service.order.OrderProgressService;
 import com.example.webApplication.Service.order.OrderViewService;
 import com.example.webApplication.Utility.PaginationUtils;
 
@@ -40,12 +41,14 @@ public class OrderController {
     private final OrderPlacementService placementService;
     private final OrderViewService viewService;
     private final OrderCancellationService cancellationService;
+    private final OrderProgressService progressService;
 
     public OrderController(OrderPlacementService placementService, OrderViewService viewService,
-                           OrderCancellationService cancellationService) {
+                           OrderCancellationService cancellationService, OrderProgressService progressService) {
         this.placementService = placementService;
         this.viewService = viewService;
         this.cancellationService = cancellationService;
+        this.progressService = progressService;
     }
 
     /** 201 khi tao don moi; 200 khi gui lai cung Idempotency-Key. */
@@ -85,5 +88,11 @@ public class OrderController {
                                 @RequestBody(required = false) CancelOrderRequest request) {
         return cancellationService.cancelByCustomer(authentication.getName(), id,
             request == null ? null : request.reason());
+    }
+
+    /** "Da nhan hang". */
+    @PostMapping("/{id}/confirm-received")
+    public OrderResponse confirmReceived(Authentication authentication, @PathVariable long id) {
+        return progressService.confirmReceived(authentication.getName(), id);
     }
 }
