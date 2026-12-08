@@ -91,6 +91,14 @@ public interface VoucherRepo extends JpaRepository<Voucher, Long>, JpaSpecificat
     @Query(nativeQuery = true, value = "select * from vouchers where id = :id and deleted_at is not null")
     Optional<Voucher> findDeletedById(@Param("id") long id);
 
+    /** Tinh mot luot dung khi dat hang. 0 neu voucher vua bi xoa hoac het luot. */
+    @Modifying
+    @Query("""
+        update Voucher v set v.usedCount = v.usedCount + 1
+        where v.id = :id and v.deletedAt is null and v.usedCount < v.usageLimit
+        """)
+    int countUse(@Param("id") long id);
+
     /** Khoi phuc kem tra lai ma goc (ma dang bi doi thanh <ma>__deleted_<id>). */
     @Modifying
     @Query(nativeQuery = true, value = """

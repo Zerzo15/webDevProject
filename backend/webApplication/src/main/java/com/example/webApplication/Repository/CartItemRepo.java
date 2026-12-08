@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -39,6 +40,11 @@ public interface CartItemRepo extends JpaRepository<CartItem, Long> {
         where v.id = :variantId
         """)
     Optional<CartProductRow> findProductByVariantId(@Param("variantId") long variantId);
+
+    /** Xoa ca gio sau khi dat hang. */
+    @Modifying
+    @Query("delete from CartItem i where i.cart.id = :cartId")
+    void deleteAllInCart(@Param("cartId") long cartId);
 
     Optional<CartItem> findByCart_IdAndProductVariant_Id(long cartId, long variantId);
 
