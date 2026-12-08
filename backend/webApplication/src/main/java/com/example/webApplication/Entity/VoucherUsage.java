@@ -34,6 +34,14 @@ public class VoucherUsage {
     @Column(name = "used_at", nullable = false, updatable = false)
     private Instant usedAt = Instant.now();
 
+    protected VoucherUsage() {}
+
+    public VoucherUsage(Voucher voucher, User user, Order order) {
+        this.voucher = voucher;
+        this.user = user;
+        this.order = order;
+    }
+
     public long getId() { return id; }
     public void setId(long id) { this.id = id; }
 }
