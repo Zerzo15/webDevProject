@@ -39,6 +39,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.example.webApplication.Controller.AdminOrderController;
 import com.example.webApplication.Controller.AdminUserController;
 import com.example.webApplication.Controller.HealthController;
 import com.example.webApplication.Controller.SpaForwardController;
@@ -55,11 +56,14 @@ import com.example.webApplication.Service.MyUserDetailsService;
 import com.example.webApplication.Service.OtpService;
 import com.example.webApplication.Service.RefreshTokenService;
 import com.example.webApplication.Service.UserService;
+import com.example.webApplication.Service.order.OrderCancellationService;
+import com.example.webApplication.Service.order.OrderProgressService;
 
 @WebMvcTest(
     controllers = {
         HealthController.class,
         UserController.class,
+        AdminOrderController.class,
         AdminUserController.class,
         SpaForwardController.class
     },
@@ -96,6 +100,12 @@ class SecurityConfigurationTest {
 
     @MockitoBean
     private AdminUserService adminUserService;
+
+    @MockitoBean
+    private OrderProgressService orderProgressService;
+
+    @MockitoBean
+    private OrderCancellationService orderCancellationService;
 
     @Test
     void healthEndpointChecksDatabaseAndOmitsDocumentCsp() throws Exception {
@@ -157,6 +167,35 @@ class SecurityConfigurationTest {
 
         mockMvc.perform(get("/api/admin/users").with(user("staff@welo.vn").roles("STAFF")))
             .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void staffAndAdminCanAccessAdminOrdersEndpointWhileCustomerIsForbidden() throws Exception {
+        mockMvc.perform(post("/api/admin/orders/1/transitions")
+                .with(user("customer@welo.vn").roles("CUSTOMER"))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"to\":\"AWAITING_PICKUP\"}"))
+            .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/admin/orders/1/transitions")
+                .with(user("staff@welo.vn").roles("STAFF"))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"to\":\"AWAITING_PICKUP\"}"))
+            .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/admin/orders/1/receive-return")
+                .with(user("staff@welo.vn").roles("STAFF"))
+                .with(csrf()))
+            .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/admin/orders/1/transitions")
+                .with(user("admin@welo.vn").roles("ADMIN"))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"to\":\"AWAITING_PICKUP\"}"))
+            .andExpect(status().isOk());
     }
 
     @Test

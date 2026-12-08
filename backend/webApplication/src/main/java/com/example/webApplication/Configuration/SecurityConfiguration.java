@@ -29,8 +29,6 @@ import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
 import com.example.webApplication.Filter.CrsfCookieFilter;
 import com.example.webApplication.Filter.JWTFilter;
 
-import jakarta.servlet.http.HttpServletResponse;
-
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
@@ -98,6 +96,9 @@ public class SecurityConfiguration {
                 "/api/categories/**",
                 "/api/tags/**"
             ).permitAll()
+
+            //order management (staff & admin)
+            .requestMatchers("/api/admin/orders/**").hasAnyRole("ADMIN", "STAFF")
 
             //admin endpoints & catalog writes
             .requestMatchers("/api/admin/**").hasRole("ADMIN")
