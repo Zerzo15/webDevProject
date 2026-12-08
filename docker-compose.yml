@@ -1,0 +1,64 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: welo_db
+      MYSQL_USER: welo_user
+      MYSQL_PASSWORD: welo_password
+      MYSQL_ROOT_PASSWORD: root_password
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uwelo_user", "-pwelo_password"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend/webApplication
+      dockerfile: Dockerfile
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      PORT: 8080
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/welo_db
+      SPRING_DATASOURCE_USERNAME: welo_user
+      SPRING_DATASOURCE_PASSWORD: welo_password
+      JWT_SECRET: ${JWT_SECRET:-replace-with-a-base64-secret-at-least-32-bytes-long}
+      REFRESH_COOKIE_SECURE: "false"
+      VERIFICATION_CODE_LENGTH: ${VERIFICATION_CODE_LENGTH:-6}
+      VERIFICATION_CODE_EXPIRATION_MIN: ${VERIFICATION_CODE_EXPIRATION_MIN:-5}
+      VERIFICATION_RESEND_COOLDOWN_MINUTES: ${VERIFICATION_RESEND_COOLDOWN_MINUTES:-1}
+      VERIFICATION_CODE_MAX_ATTEMPTS: ${VERIFICATION_CODE_MAX_ATTEMPTS:-5}
+      ALPHANUMERIC_CHARACTERS: ${ALPHANUMERIC_CHARACTERS:-ABCDEFGHJKLMNPQRSTUVWXYZ23456789}
+      MAIL_FROM: ${MAIL_FROM:-your-account@gmail.com}
+      MAIL_APP_PASSWORD: ${MAIL_APP_PASSWORD:-your-gmail-app-password}
+      APP_STORAGE_PROVIDER: ${APP_STORAGE_PROVIDER:-local}
+      APP_UPLOAD_DIR: /app/uploads
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
+      SUPABASE_STORAGE_BUCKET: ${SUPABASE_STORAGE_BUCKET:-product-images}
+    ports:
+      - "8080:8080"
+    volumes:
+      - backend_uploads:/app/uploads
+
+  frontend:
+    build:
+      context: ./frontEnd
+      dockerfile: Dockerfile
+    depends_on:
+      - backend
+    environment:
+      PORT: 80
+      BACKEND_URL: http://backend:8080
+    ports:
+      - "3000:80"
+
+volumes:
+  mysql_data:
+  backend_uploads:

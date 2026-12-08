@@ -3,7 +3,9 @@
 Single-shop fashion e-commerce web application built with **Spring Boot 4 (Java 21)**, **MySQL 8 (Flyway)**, and **React 19 + TypeScript + Vite + Tailwind CSS**.
 
 ## Architecture
-- **Single-Origin Modular Monolith:** In production, `Dockerfile` builds `frontEnd/` into `backend/webApplication/src/main/resources/static/` so the Spring Boot server serves both the SPA and `/api/**` from one origin.
+- **Split-Layer Containers:**
+  - `frontEnd/Dockerfile`: Builds the React/Vite SPA and serves it with Nginx, reverse-proxying `/api/**` to `BACKEND_URL` so `SameSite=Strict` cookies and CSRF tokens remain same-origin.
+  - `backend/webApplication/Dockerfile`: Builds and runs the Spring Boot 4 (Java 21) API server, connecting to MySQL 8 and either local disk (`APP_STORAGE_PROVIDER=local`) or Supabase Storage (`APP_STORAGE_PROVIDER=supabase`).
 - **Security:** BCrypt (cost 12), stateless JWT access tokens + rotating `HttpOnly; SameSite=Strict` refresh token cookies, `XSRF-TOKEN` / `X-XSRF-TOKEN` CSRF protection, CSP & security headers, `@PreAuthorize` RBAC (`ADMIN`, `STAFF`, `CUSTOMER`), and email OTP verification via Gmail SMTP.
 - **Scheduled Maintenance (`FR-6.1`):** `CleanupJobService` purges expired OTP codes and expired refresh tokens on a configurable cron schedule.
 
@@ -62,25 +64,27 @@ Password is required via `APP_DEMO_SEED_PASSWORD` (`app.demo.seed-password`); no
 
 ---
 
-## Production Deployment (Docker)
+## Production Deployment (Docker / Railway + Supabase Storage)
 
-Build and run the single-origin container from the repository root:
+### Local Multi-Container Verification
 ```bash
-docker build -t welo-app .
-docker run -p 8080:8080 \
-  -e SPRING_DATASOURCE_URL="jdbc:mysql://<host>:3306/welo_db" \
-  -e SPRING_DATASOURCE_USERNAME="<user>" \
-  -e SPRING_DATASOURCE_PASSWORD="<password>" \
-  -e JWT_SECRET="<base64-secret>" \
-  -e REFRESH_COOKIE_SECURE=true \
-  -e MAIL_FROM="<gmail>" \
-  -e MAIL_APP_PASSWORD="<app-password>" \
-  -e SPRING_PROFILES_ACTIVE=demo \
-  -e APP_DEMO_ENABLED=true \
-  -e APP_DEMO_SEED_PASSWORD="<demo-password>" \
-  welo-app
+docker compose up --build
 ```
-Health check endpoint: `GET /api/health` → `{"status":"UP","database":"UP"}` (or `503` when the database probe fails).
+Frontend is available at `http://localhost:3000` (proxies `/api` to `backend:8080`).
+
+### 4-Instance Cloud Deployment (No Credit Card: Railway + Supabase Storage)
+1. **Database (Railway MySQL 8):** Add a MySQL service in your Railway project.
+2. **Storage Bucket (Supabase Storage):** Create a public bucket named `product-images` in Supabase.
+3. **Backend (Railway):** Create a service from GitHub with Root Directory `backend/webApplication`, Healthcheck Path `/api/health`, and environment variables:
+   - `SPRING_DATASOURCE_URL=jdbc:mysql://${{MySQL.MYSQLHOST}}:${{MySQL.MYSQLPORT}}/${{MySQL.MYSQLDATABASE}}?allowPublicKeyRetrieval=true&useSSL=false`
+   - `SPRING_DATASOURCE_USERNAME=${{MySQL.MYSQLUSER}}`
+   - `SPRING_DATASOURCE_PASSWORD=${{MySQL.MYSQLPASSWORD}}`
+   - `JWT_SECRET=<base64-secret>`, `REFRESH_COOKIE_SECURE=true`
+   - `MAIL_FROM=<gmail>`, `MAIL_APP_PASSWORD=<app-password>`
+   - `APP_STORAGE_PROVIDER=supabase`, `SUPABASE_URL=https://<ref>.supabase.co`, `SUPABASE_SERVICE_ROLE_KEY=<service-role-key>`, `SUPABASE_STORAGE_BUCKET=product-images`
+4. **Frontend (Railway):** Create a service from GitHub with Root Directory `frontEnd`, set `BACKEND_URL=http://${{backend.RAILWAY_PRIVATE_DOMAIN}}:8080`, and generate a Public Domain.
+
+Health check endpoint: `GET /api/health` → `{"status":"UP","database":"UP","storage":"UP"}` (or `503` when the database or storage probe fails).
 
 ---
 
