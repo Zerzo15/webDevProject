@@ -49,6 +49,16 @@ public class GlobalExceptionHandler {
         return createErrorResponse(HttpStatus.BAD_REQUEST, "Invalid user administration operation", ex.getMessage());
     }
 
+    @ExceptionHandler(InvalidVoucherException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidVoucher(InvalidVoucherException ex) {
+        return createErrorResponse(HttpStatus.BAD_REQUEST, "Invalid voucher", ex.getMessage());
+    }
+
+    @ExceptionHandler(VoucherConflictException.class)
+    public ResponseEntity<ErrorResponse> handleVoucherConflict(VoucherConflictException ex) {
+        return createErrorResponse(HttpStatus.CONFLICT, "Voucher conflict", ex.getMessage());
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleException(Exception ex) {
         return createErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred", ex.getMessage());
