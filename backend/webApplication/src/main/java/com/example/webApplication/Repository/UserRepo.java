@@ -6,7 +6,10 @@ import java.util.Optional;
 
 import jakarta.persistence.LockModeType;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -17,7 +20,8 @@ import com.example.webApplication.Entity.AccountStatus;
 import com.example.webApplication.Entity.User;
 import com.example.webApplication.Entity.UserRoleStatus;
 
-public interface UserRepo extends JpaRepository<User, Long>{
+public interface UserRepo
+        extends JpaRepository<User, Long>, JpaSpecificationExecutor<User> {
     boolean existsByEmail(String email);
 
     boolean existsByPhone(String phone);
@@ -35,11 +39,6 @@ public interface UserRepo extends JpaRepository<User, Long>{
     Optional<User> findByEmail(String email);
     
     Optional<User> findByEmailOrPhone(String email, String phone);
-
-    long countByRoleAndAccountStatusAndDeletedAtIsNull(
-        UserRoleStatus role,
-        AccountStatus accountStatus
-    );
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT u FROM User u WHERE u.role = :role AND u.accountStatus = :accountStatus")
@@ -60,15 +59,29 @@ public interface UserRepo extends JpaRepository<User, Long>{
           AND (:emailVerified IS NULL OR email_verified = :emailVerified)
           AND (:createdFrom IS NULL OR created_at >= :createdFrom)
           AND (:createdTo IS NULL OR created_at < :createdTo)
-        ORDER BY created_at DESC
-        """, nativeQuery = true)
-    List<User> findDeletedUsers(
+        """,
+        countQuery = """
+        SELECT COUNT(*) FROM users
+        WHERE deleted_at IS NOT NULL
+          AND (:keyword IS NULL OR
+               LOWER(email) LIKE CONCAT('%', :keyword, '%') OR
+               LOWER(phone) LIKE CONCAT('%', :keyword, '%') OR
+               LOWER(full_name) LIKE CONCAT('%', :keyword, '%'))
+          AND (:role IS NULL OR role = :role)
+          AND (:accountStatus IS NULL OR account_status = :accountStatus)
+          AND (:emailVerified IS NULL OR email_verified = :emailVerified)
+          AND (:createdFrom IS NULL OR created_at >= :createdFrom)
+          AND (:createdTo IS NULL OR created_at < :createdTo)
+        """,
+        nativeQuery = true)
+    Page<User> findDeletedUsers(
         @Param("keyword") String keyword,
         @Param("role") String role,
         @Param("accountStatus") String accountStatus,
         @Param("emailVerified") Boolean emailVerified,
         @Param("createdFrom") Instant createdFrom,
-        @Param("createdTo") Instant createdTo
+        @Param("createdTo") Instant createdTo,
+        Pageable pageable
     );
 
     @Query(value = """
@@ -81,7 +94,8 @@ public interface UserRepo extends JpaRepository<User, Long>{
     @Transactional
     @Query(value = """
         UPDATE users
-        SET deleted_at = NULL, deleted_by = NULL, account_status = 'ACTIVE'
+        SET deleted_at = NULL, deleted_by = NULL, account_status = 'ACTIVE',
+            updated_at = CURRENT_TIMESTAMP
         WHERE id = :id AND deleted_at IS NOT NULL
         """, nativeQuery = true)
     int restoreDeletedById(@Param("id") Long id);

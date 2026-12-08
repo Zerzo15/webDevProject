@@ -52,4 +52,10 @@ public interface ProductVariantRepo extends JpaRepository<ProductVariant, Long> 
     /** Chi doc con so, khong nap bien the va san pham. */
     @Query("select v.stockQuantity from ProductVariant v where v.id = :id")
     int findStock(@Param("id") long id);
+
+    java.util.List<ProductVariant> findByProduct_IdOrderBySizeAscColorAsc(long productId);
+
+    java.util.List<ProductVariant> findByProduct_IdIn(java.util.Collection<Long> productIds);
+
+    long countByProduct_Id(long productId);
 }

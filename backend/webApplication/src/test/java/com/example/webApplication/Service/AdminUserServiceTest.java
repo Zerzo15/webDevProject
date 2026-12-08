@@ -2,6 +2,7 @@ package com.example.webApplication.Service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -9,7 +10,10 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.jpa.domain.Specification;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -66,7 +70,8 @@ class AdminUserServiceTest {
 
     @Test
     void returnsAnEmptyPageWhenTheRequestedPageIsOutOfRange() {
-        when(userRepo.findAll()).thenReturn(List.of(onlyAdmin));
+        when(userRepo.findAll(any(Specification.class), any(Pageable.class)))
+            .thenReturn(Page.empty(PageRequest.of(5, 20)));
 
         PageResponse<?> response = service.list(
             null, PageRequest.of(5, 20));
@@ -78,7 +83,8 @@ class AdminUserServiceTest {
 
     @Test
     void returnsAnEmptyPageWhenTheRequestedOffsetExceedsIntegerRange() {
-        when(userRepo.findAll()).thenReturn(List.of(onlyAdmin));
+        when(userRepo.findAll(any(Specification.class), any(Pageable.class)))
+            .thenReturn(Page.empty(PageRequest.of(Integer.MAX_VALUE, 20)));
 
         PageResponse<?> response = service.list(
             null, PageRequest.of(Integer.MAX_VALUE, 20));
@@ -95,6 +101,19 @@ class AdminUserServiceTest {
             .hasMessage("User not found");
 
         verify(userRepo).findDeletedById(1L);
+        verifyNoInteractions(refreshTokenService);
+    }
+
+    @Test
+    void refusesAnEmptyUpdateWithoutRevokingSessions() {
+        when(userRepo.findById(1L)).thenReturn(Optional.of(onlyAdmin));
+
+        assertThatThrownBy(() -> service.update(
+            1L,
+            new AdminUserUpdateRequest(null, null)
+        )).isInstanceOf(UserAdminException.class)
+          .hasMessageContaining("At least one of");
+
         verifyNoInteractions(refreshTokenService);
     }
 

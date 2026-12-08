@@ -1,14 +1,15 @@
 package com.example.webApplication.Service;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +26,9 @@ import com.example.webApplication.Exception.ResourceNotFoundException;
 import com.example.webApplication.Exception.UserAdminException;
 import com.example.webApplication.Exception.UserAlreadyExistsException;
 import com.example.webApplication.Repository.UserRepo;
+import com.example.webApplication.Specification.SpecificationBuilder;
+import com.example.webApplication.Utility.AdminUserSorting;
+import com.example.webApplication.Utility.PaginationUtils;
 
 @Service
 public class AdminUserService {
@@ -52,26 +56,65 @@ public class AdminUserService {
             ? new AdminUserFilter(null, null, null, null, null, null, false)
             : filter;
 
-        List<User> all = safeFilter.deletedOnly()
+        Pageable effectivePageable = normalizePageable(pageable, safeFilter.deletedOnly());
+        Page<User> page = safeFilter.deletedOnly()
             ? userRepo.findDeletedUsers(
                 safeFilter.normalizedKeyword(),
                 enumName(safeFilter.role()),
                 enumName(safeFilter.accountStatus()),
                 safeFilter.emailVerified(),
                 safeFilter.createdFrom(),
-                safeFilter.createdTo())
-            : userRepo.findAll().stream()
-                .filter(user -> matches(user, safeFilter))
-                .toList();
+                safeFilter.createdTo(),
+                effectivePageable)
+            : userRepo.findAll(buildSpecification(safeFilter), effectivePageable);
 
-        long offset = pageable.getOffset();
-        int start = offset >= all.size() ? all.size() : (int) offset;
-        int end = Math.min(start + pageable.getPageSize(), all.size());
-        List<AdminUserResponse> content = all.subList(start, end).stream()
-            .map(this::toResponse)
-            .toList();
-        Page<AdminUserResponse> page = new PageImpl<>(content, pageable, all.size());
-        return PageResponse.from(page);
+        return PageResponse.from(page.map(this::toResponse));
+    }
+
+    private Pageable normalizePageable(Pageable pageable, boolean deletedOnly) {
+        Pageable safePageable = pageable == null
+            ? PageRequest.of(PaginationUtils.DEFAULT_PAGE, PaginationUtils.DEFAULT_SIZE)
+            : pageable;
+        Sort sort = safePageable.getSort().isUnsorted()
+            ? Sort.by(Sort.Direction.DESC, "createdAt")
+            : safePageable.getSort();
+        if (deletedOnly) {
+            sort = AdminUserSorting.toColumnSort(sort);
+        }
+        return PageRequest.of(safePageable.getPageNumber(), safePageable.getPageSize(), sort);
+    }
+
+    private Specification<User> buildSpecification(AdminUserFilter filter) {
+        Specification<User> specification = new SpecificationBuilder<User>()
+            .equal("role", filter.role())
+            .equal("accountStatus", filter.accountStatus())
+            .equal("emailVerified", filter.emailVerified())
+            .greaterThanOrEqualTo("createdAt", filter.createdFrom())
+            .lessThanOrEqualTo("createdAt", filter.createdTo())
+            .build();
+
+        String keyword = filter.normalizedKeyword();
+        if (keyword != null) {
+            String pattern = "%" + keyword + "%";
+            Specification<User> keywordSpecification = (root, query, criteriaBuilder) ->
+                criteriaBuilder.or(
+                    criteriaBuilder.like(
+                        criteriaBuilder.lower(root.<String>get("email")), pattern),
+                    criteriaBuilder.like(
+                        criteriaBuilder.lower(root.<String>get("phone")), pattern),
+                    criteriaBuilder.like(
+                        criteriaBuilder.lower(
+                            criteriaBuilder.coalesce(root.<String>get("fullName"), "")),
+                        pattern)
+                );
+            specification = specification == null
+                ? keywordSpecification
+                : specification.and(keywordSpecification);
+        }
+
+        return specification == null
+            ? (root, query, criteriaBuilder) -> criteriaBuilder.conjunction()
+            : specification;
     }
 
     @Transactional
@@ -119,6 +162,9 @@ public class AdminUserService {
         User user = activeUser(id);
         if (request == null) {
             throw new UserAdminException("Update request is required");
+        }
+        if (request.role() == null && request.accountStatus() == null) {
+            throw new UserAdminException("At least one of role or accountStatus is required");
         }
 
         UserRoleStatus nextRole = request.role() == null ? user.getRole() : request.role();
@@ -184,25 +230,6 @@ public class AdminUserService {
                     UserRoleStatus.ADMIN, AccountStatus.ACTIVE).size() <= 1) {
             throw new UserAdminException("The last active admin cannot be disabled, demoted, or deleted");
         }
-    }
-
-    private boolean matches(User user, AdminUserFilter filter) {
-        String keyword = filter.normalizedKeyword();
-        if (keyword != null
-                && !contains(user.getEmail(), keyword)
-                && !contains(user.getPhone(), keyword)
-                && !contains(user.getFullName(), keyword)) {
-            return false;
-        }
-        if (filter.role() != null && filter.role() != user.getRole()) return false;
-        if (filter.accountStatus() != null && filter.accountStatus() != user.getAccountStatus()) return false;
-        if (filter.emailVerified() != null && filter.emailVerified() != user.isEmailVerified()) return false;
-        if (filter.createdFrom() != null && user.getCreatedAt().isBefore(filter.createdFrom())) return false;
-        return filter.createdTo() == null || user.getCreatedAt().isBefore(filter.createdTo());
-    }
-
-    private boolean contains(String value, String keyword) {
-        return value != null && value.toLowerCase(Locale.ROOT).contains(keyword);
     }
 
     private String enumName(Enum<?> value) {

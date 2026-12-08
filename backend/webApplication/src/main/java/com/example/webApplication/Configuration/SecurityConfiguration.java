@@ -97,6 +97,9 @@ public class SecurityConfiguration {
                 "/api/tags/**"
             ).permitAll()
 
+            //order management (staff & admin)
+            .requestMatchers("/api/admin/orders/**").hasAnyRole("ADMIN", "STAFF")
+
             //admin endpoints & catalog writes
             .requestMatchers("/api/admin/**").hasRole("ADMIN")
             .requestMatchers("/api/products/**", "/api/categories/**", "/api/tags/**").hasRole("ADMIN")
