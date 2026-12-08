@@ -1,9 +1,10 @@
 package com.example.webApplication.Controller;
 
 import java.time.Instant;
+import java.util.Arrays;
 
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.web.PageableDefault;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -25,6 +26,10 @@ import com.example.webApplication.Dto.PageResponse;
 import com.example.webApplication.Entity.AccountStatus;
 import com.example.webApplication.Entity.UserRoleStatus;
 import com.example.webApplication.Service.AdminUserService;
+import com.example.webApplication.Utility.AdminUserSorting;
+import com.example.webApplication.Utility.PaginationUtils;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 @RestController
 @RequestMapping("/api/admin/users")
@@ -45,7 +50,14 @@ public class AdminUserController {
             @RequestParam(required = false) Instant createdFrom,
             @RequestParam(required = false) Instant createdTo,
             @RequestParam(defaultValue = "false") boolean deletedOnly,
-            @PageableDefault(size = 20, sort = "createdAt") Pageable pageable) {
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size,
+            HttpServletRequest request) {
+        String[] sort = request.getParameterValues("sort");
+        Pageable pageable = AdminUserSorting.validate(
+            PaginationUtils.createPageable(
+                page, size, sort == null ? null : Arrays.asList(sort))
+        );
         AdminUserFilter filter = new AdminUserFilter(
             keyword, role, accountStatus, emailVerified,
             createdFrom, createdTo, deletedOnly
@@ -56,7 +68,8 @@ public class AdminUserController {
     @PostMapping
     public ResponseEntity<AdminUserResponse> create(
             @RequestBody AdminUserCreateRequest request) {
-        return ResponseEntity.ok(adminUserService.create(request));
+        return ResponseEntity.status(HttpStatus.CREATED)
+            .body(adminUserService.create(request));
     }
 
     @PatchMapping("/{id}")
@@ -70,7 +83,10 @@ public class AdminUserController {
     public ResponseEntity<Void> softDelete(
             @PathVariable Long id,
             Authentication authentication) {
-        adminUserService.softDelete(id, authentication.getName());
+        String actor = authentication == null || authentication.getName() == null
+            ? "SYSTEM"
+            : authentication.getName();
+        adminUserService.softDelete(id, actor);
         return ResponseEntity.noContent().build();
     }
 
