@@ -1,5 +1,6 @@
 package com.example.webApplication.Repository;
 
+import java.time.Instant;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -20,4 +21,8 @@ public interface RefreshTokenRepo extends JpaRepository<RefreshToken, Long>{
     @Modifying
     @Query("UPDATE RefreshToken r SET r.revoked = true WHERE r.user.id = :userId")
     int revokeAllByUserId(@Param("userId") Long userId);
+
+    @Modifying
+    @Query("DELETE FROM RefreshToken r WHERE r.expiresAt < :now")
+    int deleteByExpiresAtBefore(@Param("now") Instant now);
 } 

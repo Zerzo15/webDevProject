@@ -22,6 +22,12 @@ public interface UserRepo extends JpaRepository<User, Long>{
 
     boolean existsByPhone(String phone);
 
+    @Query(value = """
+        SELECT COUNT(*) > 0 FROM users
+        WHERE email = :email OR phone = :phone
+        """, nativeQuery = true)
+    long countAnyByEmailOrPhone(@Param("email") String email, @Param("phone") String phone);
+
     boolean existsByPhoneAndIdNot(String phone, Long id);
 
     Optional<User> findById(Long id);
