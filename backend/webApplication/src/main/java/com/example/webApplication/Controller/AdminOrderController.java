@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.example.webApplication.Dto.OrderResponse;
 import com.example.webApplication.Dto.TransitionRequest;
+import com.example.webApplication.Entity.OrderStatus;
 import com.example.webApplication.Entity.UserRoleStatus;
 import com.example.webApplication.Service.order.OrderCancellationService;
 import com.example.webApplication.Service.order.OrderProgressService;
@@ -32,6 +33,10 @@ public class AdminOrderController {
     @PostMapping("/{id}/transitions")
     public OrderResponse transition(Authentication authentication, @PathVariable long id,
                                     @RequestBody TransitionRequest request) {
+        // Huy va giao that bai co kem tra kho, voucher nen di duong rieng
+        if (request.to() == OrderStatus.CANCELLED || request.to() == OrderStatus.RETURNING) {
+            return cancellationService.cancelByShop(authentication.getName(), roleOf(authentication), id, request);
+        }
         return progressService.advance(authentication.getName(), roleOf(authentication), id, request);
     }
 
