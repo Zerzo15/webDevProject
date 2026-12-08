@@ -81,6 +81,11 @@ public class GlobalExceptionHandler {
         return createErrorResponse(HttpStatus.CONFLICT, "Price changed", ex.getMessage());
     }
 
+    @ExceptionHandler(InvalidOrderRequestException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidOrderRequest(InvalidOrderRequestException ex) {
+        return createErrorResponse(HttpStatus.BAD_REQUEST, "Invalid order request", ex.getMessage());
+    }
+
     // Sai kieu du lieu tren duong dan hoac tham so, VD: /api/orders/abc
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
