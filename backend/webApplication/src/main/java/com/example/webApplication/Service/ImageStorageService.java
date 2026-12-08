@@ -1,11 +1,7 @@
 package com.example.webApplication.Service;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
@@ -13,7 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -29,7 +25,8 @@ import com.example.webApplication.Repository.ProductImageRepo;
 import com.example.webApplication.Repository.ProductRepo;
 
 /**
- * Stores product images on disk. The type is decided from the file bytes, not
+ * Validates and manages product images via the configured {@link ImageBlobStore}
+ * (local disk or cloud storage). The type is decided from the file bytes, not
  * from the client's content type or extension, and every name is generated.
  */
 @Service
@@ -42,20 +39,23 @@ public class ImageStorageService {
 
     private final ProductRepo productRepo;
     private final ProductImageRepo imageRepo;
-    private final Path root;
+    private final ImageBlobStore blobStore;
+
+    @Autowired
+    public ImageStorageService(
+            ProductRepo productRepo,
+            ProductImageRepo imageRepo,
+            ImageBlobStore blobStore) {
+        this.productRepo = productRepo;
+        this.imageRepo = imageRepo;
+        this.blobStore = blobStore;
+    }
 
     public ImageStorageService(
             ProductRepo productRepo,
             ProductImageRepo imageRepo,
-            @Value("${app.upload.dir:uploads}") String uploadDirectory) {
-        this.productRepo = productRepo;
-        this.imageRepo = imageRepo;
-        this.root = Paths.get(uploadDirectory).toAbsolutePath().normalize();
-        try {
-            Files.createDirectories(root);
-        } catch (IOException ex) {
-            throw new IllegalStateException("Cannot create upload directory " + root, ex);
-        }
+            String uploadDirectory) {
+        this(productRepo, imageRepo, new LocalImageBlobStore(uploadDirectory));
     }
 
     @Transactional(readOnly = true)
@@ -90,22 +90,13 @@ public class ImageStorageService {
         }
 
         String storedName = UUID.randomUUID() + extensionFor(contentType);
-        Path target = root.resolve(storedName).normalize();
-        if (!target.startsWith(root)) {
-            throw invalid("Invalid file name");
-        }
-
-        try {
-            Files.copy(new ByteArrayInputStream(bytes), target, StandardCopyOption.REPLACE_EXISTING);
-        } catch (IOException ex) {
-            throw new IllegalStateException("Cannot store the uploaded image", ex);
-        }
+        String imageUrl = blobStore.store(storedName, bytes, contentType);
 
         long existing = imageRepo.countByProduct_Id(productId);
         ProductImage image = new ProductImage();
         image.setProduct(product);
         image.setObjectKey(storedName);
-        image.setImageUrl("/uploads/" + storedName);
+        image.setImageUrl(imageUrl);
         image.setOriginalFilename(sanitizeFileName(file.getOriginalFilename()));
         image.setContentType(contentType);
         image.setSizeBytes((long) bytes.length);
@@ -117,7 +108,7 @@ public class ImageStorageService {
         try {
             return toResponse(imageRepo.saveAndFlush(image));
         } catch (RuntimeException ex) {
-            deleteQuietly(target);
+            blobStore.deleteQuietly(storedName);
             throw ex;
         }
     }
@@ -127,7 +118,7 @@ public class ImageStorageService {
         ProductImage image = requireImage(productId, imageId);
         boolean wasPrimary = image.isPrimary();
         imageRepo.delete(image);
-        deleteQuietly(root.resolve(image.getObjectKey()).normalize());
+        deleteFilesAfterCommit(List.of(image.getObjectKey()));
 
         if (wasPrimary) {
             List<ProductImage> remaining = imageRepo.findByProduct_IdOrderByDisplayOrderAsc(productId);
@@ -244,7 +235,7 @@ public class ImageStorageService {
             return;
         }
         List<String> keys = List.copyOf(objectKeys);
-        Runnable cleanup = () -> keys.forEach(key -> deleteQuietly(root.resolve(key).normalize()));
+        Runnable cleanup = () -> keys.forEach(blobStore::deleteQuietly);
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
@@ -254,16 +245,6 @@ public class ImageStorageService {
             });
         } else {
             cleanup.run();
-        }
-    }
-
-    private void deleteQuietly(Path path) {
-        try {
-            if (path.startsWith(root)) {
-                Files.deleteIfExists(path);
-            }
-        } catch (IOException ignored) {
-            // A stale file must not fail the request; it can be cleaned up later.
         }
     }
 
