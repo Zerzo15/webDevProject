@@ -384,6 +384,20 @@ class VoucherApiTest {
     }
 
     @Test
+    void longestCodeCanBeSoftDeletedAndRestored() throws Exception {
+        // 30 ky tu la dai nhat Admin nhap duoc; cot code rong 50 nen con cho cho __deleted_<id>
+        String code = prefix + "X".repeat(30 - prefix.length());
+        long id = insert(code, "PERCENT", "10", null, "0", "2030-01-01", "2030-12-31", 10, 0, true);
+
+        admin(delete(BASE + "/" + id)).andExpect(status().isNoContent());
+        assertEquals(code + "__deleted_" + id,
+            jdbc.queryForObject("select code from vouchers where id = ?", String.class, id));
+
+        admin(post(BASE + "/" + id + "/restore")).andExpect(status().isNoContent());
+        admin(get(BASE + "/" + id)).andExpect(jsonPath("$.code").value(code));
+    }
+
+    @Test
     void restoreFailsWhenCodeWasTakenMeanwhile() throws Exception {
         long id = insert(prefix + "A", "PERCENT", "10", null, "0", "2030-01-01", "2030-12-31", 10, 0, true);
         admin(delete(BASE + "/" + id)).andExpect(status().isNoContent());
