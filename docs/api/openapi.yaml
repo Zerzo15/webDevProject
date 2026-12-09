@@ -1,11 +1,11 @@
 openapi: 3.0.3
 info:
-  title: Admin User API
-  version: 1.0.0
+  title: WELO API
+  version: 1.1.0
   description: |
-    Administration endpoints for managing users. All endpoints require an
-    authenticated caller with the ADMIN role and are served under
-    `/api/admin/users`.
+    Admin user endpoints (ADMIN only, under `/api/admin/users`) and the public
+    storefront reads under `/api/products`, `/api/categories` and `/api/tags`.
+    Storefront reads need no token; anonymous callers only see active products.
 
     Pagination follows the shared conventions in
     `docs/shared-pagination-and-filtering.md`: `page` is zero-based, `size`
@@ -20,6 +20,8 @@ servers:
 tags:
   - name: Admin Users
     description: User administration (ADMIN only)
+  - name: Storefront
+    description: Public catalog reads used by the shop pages
 
 paths:
   /api/admin/users:
@@ -271,6 +273,197 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
+  /api/products:
+    get:
+      tags: [Storefront]
+      summary: List products
+      description: |
+        Public product list. Anonymous callers always get active products only;
+        ADMIN and STAFF may send `active` and `deletedOnly`. Page size must be
+        one of 10, 20, 50, 100 (default 10).
+      operationId: listProducts
+      parameters:
+        - name: keyword
+          in: query
+          description: Case-insensitive match on name, description or brand.
+          schema: { type: string }
+        - name: categoryId
+          in: query
+          description: Exact category match (no descendants).
+          schema: { type: integer, format: int64 }
+        - name: minPrice
+          in: query
+          schema: { type: number }
+        - name: maxPrice
+          in: query
+          schema: { type: number }
+        - name: tagId
+          in: query
+          schema: { type: integer, format: int64 }
+        - name: inStock
+          in: query
+          description: Only products with at least one variant in stock.
+          schema: { type: boolean }
+        - name: active
+          in: query
+          description: Ignored for anonymous callers (forced to true).
+          schema: { type: boolean }
+        - name: variantSize
+          in: query
+          schema: { type: string }
+        - name: color
+          in: query
+          schema: { type: string }
+        - name: deletedOnly
+          in: query
+          description: ADMIN and STAFF only; lists soft-deleted products.
+          schema: { type: boolean, default: false }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: size
+          in: query
+          schema: { type: integer, enum: [10, 20, 50, 100], default: 10 }
+        - name: sort
+          in: query
+          description: Repeated `field,asc` or `field,desc`.
+          style: form
+          explode: true
+          schema:
+            type: array
+            items: { type: string }
+      responses:
+        '200':
+          description: One page of products.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  content:
+                    type: array
+                    items: { $ref: '#/components/schemas/Product' }
+                  page: { type: integer }
+                  size: { type: integer }
+                  totalElements: { type: integer }
+                  from: { type: integer }
+                  to: { type: integer }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /api/products/{id}:
+    get:
+      tags: [Storefront]
+      summary: Read one product
+      operationId: getProduct
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64, minimum: 1 }
+      responses:
+        '200':
+          description: The product with variants, tags and primary image.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Product' }
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/products/{id}/images:
+    get:
+      tags: [Storefront]
+      summary: List a product's images
+      operationId: listProductImages
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64, minimum: 1 }
+      responses:
+        '200':
+          description: Images ordered by display order.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: integer }
+                    imageUrl: { type: string }
+                    originalFilename: { type: string }
+                    contentType: { type: string }
+                    sizeBytes: { type: integer }
+                    primary: { type: boolean }
+                    displayOrder: { type: integer }
+
+  /api/categories:
+    get:
+      tags: [Storefront]
+      summary: List categories
+      operationId: listCategories
+      parameters:
+        - name: keyword
+          in: query
+          schema: { type: string }
+        - name: parentId
+          in: query
+          schema: { type: integer, format: int64 }
+        - name: active
+          in: query
+          schema: { type: boolean }
+        - name: hasProducts
+          in: query
+          schema: { type: boolean }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: size
+          in: query
+          schema: { type: integer, enum: [10, 20, 50, 100], default: 10 }
+        - name: sort
+          in: query
+          style: form
+          explode: true
+          schema:
+            type: array
+            items: { type: string }
+      responses:
+        '200':
+          description: One page of categories.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  content:
+                    type: array
+                    items: { $ref: '#/components/schemas/Category' }
+                  page: { type: integer }
+                  size: { type: integer }
+                  totalElements: { type: integer }
+                  from: { type: integer }
+                  to: { type: integer }
+
+  /api/tags:
+    get:
+      tags: [Storefront]
+      summary: List tags
+      operationId: listTags
+      parameters:
+        - name: keyword
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: Tags, optionally filtered by keyword.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Tag' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -297,6 +490,57 @@ components:
     UserRoleStatus:
       type: string
       enum: [ADMIN, CUSTOMER, STAFF]
+
+    Tag:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        slug: { type: string }
+
+    Category:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        slug: { type: string }
+        description: { type: string, nullable: true }
+        parentId: { type: integer, nullable: true }
+        parentName: { type: string, nullable: true }
+        displayOrder: { type: integer }
+        active: { type: boolean }
+        createdAt: { type: string, format: date-time }
+
+    ProductVariant:
+      type: object
+      properties:
+        id: { type: integer }
+        size: { type: string }
+        color: { type: string }
+        stockQuantity: { type: integer }
+
+    Product:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        slug: { type: string }
+        description: { type: string, nullable: true }
+        brand: { type: string, nullable: true }
+        material: { type: string, nullable: true }
+        basePrice: { type: number }
+        weightGrams: { type: integer }
+        categoryId: { type: integer, nullable: true }
+        categoryName: { type: string, nullable: true }
+        active: { type: boolean }
+        variants:
+          type: array
+          items: { $ref: '#/components/schemas/ProductVariant' }
+        tags:
+          type: array
+          items: { $ref: '#/components/schemas/Tag' }
+        primaryImageUrl: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
 
     AccountStatus:
       type: string
