@@ -3,7 +3,10 @@ package com.example.webApplication.Configuration;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -32,6 +35,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.test.context.ActiveProfiles;
@@ -42,6 +46,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.example.webApplication.Controller.AdminOrderController;
 import com.example.webApplication.Controller.AdminUserController;
 import com.example.webApplication.Controller.HealthController;
+import com.example.webApplication.Controller.ProductImageController;
 import com.example.webApplication.Controller.SpaForwardController;
 import com.example.webApplication.Controller.UserController;
 import com.example.webApplication.Dto.AdminUserResponse;
@@ -49,9 +54,13 @@ import com.example.webApplication.Dto.PageResponse;
 import com.example.webApplication.Dto.ProfileResponse;
 import com.example.webApplication.Entity.AccountStatus;
 import com.example.webApplication.Entity.UserRoleStatus;
+import com.example.webApplication.Exception.EmailNotVerifyException;
+import com.example.webApplication.Exception.TooManyRequestsException;
 import com.example.webApplication.Filter.JWTFilter;
 import com.example.webApplication.Service.AdminUserService;
+import com.example.webApplication.Service.ImageStorageService;
 import com.example.webApplication.Service.JWTService;
+import com.example.webApplication.Service.LoginRateLimiter;
 import com.example.webApplication.Service.MyUserDetailsService;
 import com.example.webApplication.Service.OtpService;
 import com.example.webApplication.Service.RefreshTokenService;
@@ -66,6 +75,7 @@ import com.example.webApplication.Service.order.OrderProgressService;
         UserController.class,
         AdminOrderController.class,
         AdminUserController.class,
+        ProductImageController.class,
         SpaForwardController.class
     },
     excludeFilters = @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE, classes = AuditConfiguration.class)
@@ -101,6 +111,12 @@ class SecurityConfigurationTest {
 
     @MockitoBean
     private AdminUserService adminUserService;
+
+    @MockitoBean
+    private LoginRateLimiter loginRateLimiter;
+
+    @MockitoBean
+    private ImageStorageService imageStorageService;
 
     @MockitoBean
     private OrderProgressService orderProgressService;
@@ -299,5 +315,63 @@ class SecurityConfigurationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"currentPassword\":\"old\",\"newPassword\":\"newPassword123\",\"confirmNewPassword\":\"newPassword123\"}"))
             .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void rateLimitedLoginReturns429WithRetryAfterHeader() throws Exception {
+        doThrow(new TooManyRequestsException("Too many failed login attempts. Please try again later.", 120))
+            .when(loginRateLimiter).checkAllowed(any());
+
+        mockMvc.perform(post("/api/user/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"loginId\":\"customer@welo.vn\",\"password\":\"wrong\"}"))
+            .andExpect(status().isTooManyRequests())
+            .andExpect(header().string("Retry-After", "120"))
+            .andExpect(jsonPath("$.status").value("429"))
+            .andExpect(jsonPath("$.error").value("Too many requests"));
+    }
+
+    @Test
+    void onlyBadCredentialsCountTowardLoginRateLimit() throws Exception {
+        when(userService.loginUser(any()))
+            .thenThrow(new EmailNotVerifyException("Verify your email"))
+            .thenThrow(new BadCredentialsException("Bad credentials"));
+
+        mockMvc.perform(post("/api/user/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"loginId\":\"unverified@welo.vn\",\"password\":\"correct\"}"))
+            .andExpect(status().isForbidden());
+
+        verify(loginRateLimiter, never()).recordFailure(any());
+
+        mockMvc.perform(post("/api/user/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"loginId\":\"customer@welo.vn\",\"password\":\"wrong\"}"))
+            .andExpect(status().isUnauthorized());
+
+        verify(loginRateLimiter).recordFailure(any());
+    }
+
+    @Test
+    void staffCanListProductImagesWhileOnlyAdminCanWriteThem() throws Exception {
+        when(imageStorageService.list(1L)).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/products/1/images")
+                .with(user("customer@welo.vn").roles("CUSTOMER")))
+            .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/products/1/images")
+                .with(user("staff@welo.vn").roles("STAFF")))
+            .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/products/1/images")
+                .with(user("staff@welo.vn").roles("STAFF"))
+                .with(csrf()))
+            .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/products/1/images")
+                .with(user("admin@welo.vn").roles("ADMIN"))
+                .with(csrf()))
+            .andExpect(status().isBadRequest());
     }
 }

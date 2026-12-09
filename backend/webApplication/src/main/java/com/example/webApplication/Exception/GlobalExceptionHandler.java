@@ -6,6 +6,7 @@ import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -58,6 +59,19 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(UserAdminException.class)
     public ResponseEntity<ErrorResponse> handleUserAdminException(UserAdminException ex) {
         return createErrorResponse(HttpStatus.BAD_REQUEST, "Invalid user administration operation", ex.getMessage());
+    }
+
+    @ExceptionHandler(TooManyRequestsException.class)
+    public ResponseEntity<ErrorResponse> handleTooManyRequests(TooManyRequestsException ex) {
+        ErrorResponse errorResponse = new ErrorResponse(
+            Timestamp.valueOf(LocalDateTime.now()),
+            String.valueOf(HttpStatus.TOO_MANY_REQUESTS.value()),
+            "Too many requests",
+            ex.getMessage()
+        );
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+            .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getRetryAfterSeconds()))
+            .body(errorResponse);
     }
 
     @ExceptionHandler(AccessDeniedException.class)
