@@ -243,7 +243,7 @@ class SecurityConfigurationTest {
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{}"))
-            .andExpect(status().isOk())
+            .andExpect(status().isCreated())
             .andExpect(jsonPath("$.email").value("new@welo.vn"));
     }
 
