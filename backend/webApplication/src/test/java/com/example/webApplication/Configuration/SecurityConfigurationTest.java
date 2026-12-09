@@ -199,6 +199,25 @@ class SecurityConfigurationTest {
     }
 
     @Test
+    void staffPassesInventoryRuleButStaysOutOfOtherAdminAreas() throws Exception {
+        // Chi xet luat URL: lop test nay khong nap controller ton kho nen qua duoc cong la 404
+        mockMvc.perform(get("/api/admin/inventory/1/adjustments")
+                .with(user("staff@welo.vn").roles("STAFF")))
+            .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/admin/inventory/1/adjustments")
+                .with(user("customer@welo.vn").roles("CUSTOMER")))
+            .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/admin/vouchers")
+                .with(user("staff@welo.vn").roles("STAFF")))
+            .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/products")
+                .with(user("staff@welo.vn").roles("STAFF"))
+                .with(csrf()))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
     void adminCanAccessAndWriteAdminUsersEndpoint() throws Exception {
         when(adminUserService.list(any(), any())).thenReturn(
             PageResponse.from(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0))
@@ -224,7 +243,7 @@ class SecurityConfigurationTest {
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{}"))
-            .andExpect(status().isOk())
+            .andExpect(status().isCreated())
             .andExpect(jsonPath("$.email").value("new@welo.vn"));
     }
 

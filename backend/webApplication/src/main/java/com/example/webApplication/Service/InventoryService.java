@@ -11,4 +11,10 @@ public interface InventoryService {
 
     /** Dat ton ban dau cho bien the moi tao. */
     void initStock(long variantId, int quantity);
+
+    /**
+     * Chinh ton bang tay, delta am la bot. Tra ve so ton sau khi chinh.
+     * Nem InsufficientStockException neu bot qua so dang co.
+     */
+    int adjust(long variantId, int delta);
 }

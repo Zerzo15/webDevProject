@@ -164,6 +164,11 @@ public class GlobalExceptionHandler {
         return createErrorResponse(HttpStatus.FORBIDDEN, "Order transition not allowed", ex.getMessage());
     }
 
+    @ExceptionHandler(InvalidInventoryRequestException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidInventoryRequest(InvalidInventoryRequestException ex) {
+        return createErrorResponse(HttpStatus.BAD_REQUEST, "Invalid inventory request", ex.getMessage());
+    }
+
     @ExceptionHandler(InsufficientStockException.class)
     public ResponseEntity<ErrorResponse> handleInsufficientStock(InsufficientStockException ex) {
         return createErrorResponse(HttpStatus.CONFLICT, "Insufficient stock", ex.getMessage());
