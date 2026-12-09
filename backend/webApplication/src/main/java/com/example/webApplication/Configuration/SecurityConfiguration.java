@@ -2,6 +2,8 @@ package com.example.webApplication.Configuration;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -13,10 +15,16 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+import org.springframework.security.web.header.writers.ContentSecurityPolicyHeaderWriter;
+import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
 
 import com.example.webApplication.Filter.CrsfCookieFilter;
 import com.example.webApplication.Filter.JWTFilter;
@@ -54,9 +62,26 @@ public class SecurityConfiguration {
             .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
         );
 
+        httpSecurity.exceptionHandling(ex -> ex
+            .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
+        );
+
+        httpSecurity.headers(headers -> headers
+            .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(
+                new NegatedRequestMatcher(PathPatternRequestMatcher.withDefaults().matcher("/api/**")),
+                new ContentSecurityPolicyHeaderWriter(
+                    "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'"
+                )
+            ))
+            .referrerPolicy(referrer -> referrer
+                .policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN)
+            )
+        );
+
         httpSecurity.authorizeHttpRequests(request -> request
-            //public
+            //public auth & health
             .requestMatchers(
+                "/api/health",
                 "/api/user/register",
                 "/api/user/login",
                 "/api/user/refresh-token",
@@ -65,11 +90,26 @@ public class SecurityConfiguration {
                 "/api/user/resend-verification"
             ).permitAll()
 
-            //admin 
-            //id:\\d+ this is the generic way to say, id only accept number
-            .requestMatchers("/api/user/{id:\\d+}").hasRole("ADMIN")
+            //public catalog read
+            .requestMatchers(HttpMethod.GET,
+                "/api/products/**",
+                "/api/categories/**",
+                "/api/tags/**"
+            ).permitAll()
 
-            //user
+            //order management (staff & admin)
+            .requestMatchers("/api/admin/orders/**").hasAnyRole("ADMIN", "STAFF")
+
+            //admin endpoints & catalog writes
+            .requestMatchers("/api/admin/**").hasRole("ADMIN")
+            .requestMatchers("/api/products/**", "/api/categories/**", "/api/tags/**").hasRole("ADMIN")
+
+            //authenticated API endpoints
+            .requestMatchers("/api/**").authenticated()
+
+            //SPA static assets & client-side routes
+            .requestMatchers(HttpMethod.GET, "/**").permitAll()
+
             .anyRequest().authenticated()
         );
 

@@ -30,6 +30,7 @@ export function AppShell() {
           {/* Desktop Nav */}
           <nav className="hidden md:flex items-center gap-6 flex-1 ml-6 font-semibold text-sm">
             <Link to="/products" className="py-5 hover:text-[#e60012]">Sản phẩm</Link>
+            <Link to="/vouchers" className="py-5 hover:text-[#e60012]">Voucher</Link>
             <Link to="/admin/categories" className="py-5 hover:text-[#e60012]">Quản trị</Link>
           </nav>
 
@@ -58,6 +59,7 @@ export function AppShell() {
             </div>
             <Link to="/" onClick={() => setDrawerOpen(false)} className="min-h-[44px] flex items-center font-medium">Trang chủ</Link>
             <Link to="/products" onClick={() => setDrawerOpen(false)} className="min-h-[44px] flex items-center font-medium">Sản phẩm</Link>
+            <Link to="/vouchers" onClick={() => setDrawerOpen(false)} className="min-h-[44px] flex items-center font-medium">Voucher</Link>
             <Link to="/admin/categories" onClick={() => setDrawerOpen(false)} className="min-h-[44px] flex items-center font-medium">Quản trị</Link>
           </div>
         </div>

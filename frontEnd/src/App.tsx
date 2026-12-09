@@ -11,6 +11,14 @@ import { Badge, EmptyState, Skeleton, Spinner, Toast } from './components/ui/Fee
 import { ConfirmDialog } from './components/ui/Modal';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { VouchersPage } from './pages/VouchersPage';
+import { CheckoutPage } from './pages/CheckoutPage';
+import { CategoriesPage } from './pages/admin/CategoriesPage';
+import { ProductsPage } from './pages/admin/ProductsPage';
+import { ProfilePage } from './pages/ProfilePage';
+import { RegisterPage } from './pages/RegisterPage';
+import { VerifyOtpPage } from './pages/VerifyOtpPage';
+import { AdminUsersPage } from './pages/AdminUsersPage';
 
 function ComponentShowcase() {
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -56,14 +64,22 @@ export default function App() {
         <AuthProvider>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+            <Route path="/verify-otp" element={<VerifyOtpPage />} />
             <Route element={<RequireAuth />}>
               <Route element={<AppShell />}>
                 <Route path="/" element={<ComponentShowcase />} />
                 <Route path="/products" element={<div className="p-6">Danh sách sản phẩm</div>} />
                 <Route path="/cart" element={<div className="p-6">Giỏ hàng</div>} />
+                <Route element={<RequireAuth allowedRoles={['CUSTOMER']} />}>
+                  <Route path="/vouchers" element={<VouchersPage />} />
+                  <Route path="/checkout" element={<CheckoutPage />} />
+                </Route>
+                <Route path="/profile" element={<ProfilePage />} />
                 <Route element={<RequireAuth allowedRoles={['ADMIN']} />}>
                   <Route path="/admin" element={<AdminLayout />}>
                     <Route path="categories" element={<div className="font-bold">Quản trị Danh mục</div>} />
+                    <Route path="users" element={<AdminUsersPage />} />
                   </Route>
                 </Route>
               </Route>
