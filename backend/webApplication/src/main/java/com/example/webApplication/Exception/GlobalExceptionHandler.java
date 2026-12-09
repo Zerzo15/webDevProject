@@ -184,12 +184,6 @@ public class GlobalExceptionHandler {
         return createErrorResponse(HttpStatus.CONFLICT, "Product unavailable", ex.getMessage());
     }
 
-    // Neu thieu, handler Exception chung se bien loi sai vai tro cua @PreAuthorize thanh 500
-    @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException ex) {
-        return createErrorResponse(HttpStatus.FORBIDDEN, "Access denied", "You do not have permission");
-    }
-
     @ExceptionHandler(InvalidCatalogRequestException.class)
     public ResponseEntity<CatalogErrorResponse> handleInvalidCatalogRequest(InvalidCatalogRequestException ex) {
         return ResponseEntity.badRequest().body(new CatalogErrorResponse(
@@ -203,9 +197,9 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<CatalogErrorResponse> handleUploadTooLarge(MaxUploadSizeExceededException ex) {
-        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(new CatalogErrorResponse(
+        return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).body(new CatalogErrorResponse(
             Timestamp.valueOf(LocalDateTime.now()),
-            String.valueOf(HttpStatus.PAYLOAD_TOO_LARGE.value()),
+            String.valueOf(HttpStatus.CONTENT_TOO_LARGE.value()),
             "Upload too large",
             "Image must be at most 2 MB",
             Map.of("file", "Image must be at most 2 MB")
