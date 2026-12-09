@@ -73,6 +73,10 @@ public class OrderViewService {
     }
 
     OrderResponse toResponse(Order order) {
+        return toResponse(order, false);
+    }
+
+    OrderResponse toResponse(Order order, boolean withActors) {
         List<OrderResponse.Line> lines = itemRepo.findLines(order.getId()).stream()
             .map(row -> new OrderResponse.Line(row.getVariantId(), row.getProductName(), row.getSize(),
                 row.getColor(), row.getUnitPrice(), row.getQuantity(),
@@ -81,7 +85,8 @@ public class OrderViewService {
         BigDecimal subtotal = lines.stream().map(OrderResponse.Line::lineTotal)
             .reduce(BigDecimal.ZERO, BigDecimal::add);
         List<OrderResponse.Step> history = historyRepo.findByOrderIdOrderByChangedAtAscIdAsc(order.getId()).stream()
-            .map(h -> new OrderResponse.Step(h.getFromStatus(), h.getToStatus(), h.getChangedAt(), h.getReason()))
+            .map(h -> new OrderResponse.Step(h.getFromStatus(), h.getToStatus(), h.getChangedAt(), h.getReason(),
+                withActors ? h.getChangedBy() : null))
             .toList();
         // Voucher da xoa mem co ma dang <ma>__deleted_<id>
         String voucherCode = orderRepo.findVoucherCode(order.getId())

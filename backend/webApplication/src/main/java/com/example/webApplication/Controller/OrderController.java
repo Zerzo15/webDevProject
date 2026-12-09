@@ -24,6 +24,7 @@ import com.example.webApplication.Dto.OrderSummaryResponse;
 import com.example.webApplication.Dto.PageResponse;
 import com.example.webApplication.Dto.PlaceOrderRequest;
 import com.example.webApplication.Entity.OrderStatus;
+import com.example.webApplication.Service.order.CancelReason;
 import com.example.webApplication.Service.order.OrderCancellationService;
 import com.example.webApplication.Service.order.OrderPlacementService;
 import com.example.webApplication.Service.order.OrderProgressService;
@@ -78,6 +79,15 @@ public class OrderController {
         return viewService.myOrders(authentication.getName(), status, pageable);
     }
 
+    /** Staff/Admin cung goi duoc: tra danh sach ly do cua vai tro dang goi. */
+    @GetMapping("/cancel-reasons")
+    @PreAuthorize("isAuthenticated()")
+    public List<String> cancelReasons(Authentication authentication) {
+        boolean customer = authentication.getAuthorities().stream()
+            .anyMatch(a -> "ROLE_CUSTOMER".equals(a.getAuthority()));
+        return CancelReason.codes(!customer);
+    }
+
     @GetMapping("/{id}")
     public OrderResponse get(Authentication authentication, @PathVariable long id) {
         return viewService.myOrder(authentication.getName(), id);
@@ -86,8 +96,7 @@ public class OrderController {
     @PostMapping("/{id}/cancel")
     public OrderResponse cancel(Authentication authentication, @PathVariable long id,
                                 @RequestBody(required = false) CancelOrderRequest request) {
-        return cancellationService.cancelByCustomer(authentication.getName(), id,
-            request == null ? null : request.reason());
+        return cancellationService.cancelByCustomer(authentication.getName(), id, request);
     }
 
     /** "Da nhan hang". */

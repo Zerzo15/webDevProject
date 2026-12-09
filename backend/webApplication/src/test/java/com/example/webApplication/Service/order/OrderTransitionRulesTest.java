@@ -34,6 +34,8 @@ class OrderTransitionRulesTest {
             key(SHIPPING, DELIVERED, ADMIN),
             key(DELIVERED, COMPLETED, CUSTOMER),
             key(SHIPPING, RETURNING, CUSTOMER),
+            key(SHIPPING, RETURNING, STAFF),
+            key(SHIPPING, RETURNING, ADMIN),
             key(RETURNING, CANCELLED, STAFF),
             key(RETURNING, CANCELLED, ADMIN));
 

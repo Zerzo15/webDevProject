@@ -42,7 +42,8 @@ public class OrderProgressService {
     public OrderResponse advance(String email, UserRoleStatus role, long orderId, TransitionRequest request) {
         OrderStatus to = request == null ? null : request.to();
         if (to == null || !SHOP_STEPS.contains(to)) {
-            throw new InvalidOrderRequestException("to must be AWAITING_PICKUP, SHIPPING or DELIVERED");
+            throw new InvalidOrderRequestException(
+                "to must be AWAITING_PICKUP, SHIPPING, DELIVERED, CANCELLED or RETURNING");
         }
         String trackingCode = to == OrderStatus.SHIPPING ? requireTrackingCode(request.trackingCode()) : null;
 

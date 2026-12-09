@@ -26,6 +26,11 @@ public interface UserVoucherRepo extends JpaRepository<UserVoucher, Long> {
         """)
     int markUsed(@Param("userId") long userId, @Param("voucherId") long voucherId, @Param("now") Instant now);
 
+    /** Tra phieu ve vi khi shop huy don. */
+    @Modifying
+    @Query("update UserVoucher u set u.usedAt = null where u.user.id = :userId and u.voucher.id = :voucherId")
+    int markUnused(@Param("userId") long userId, @Param("voucherId") long voucherId);
+
     /** Con phieu chua dung hay khong. */
     boolean existsByUserIdAndVoucherIdAndUsedAtIsNull(long userId, long voucherId);
 }

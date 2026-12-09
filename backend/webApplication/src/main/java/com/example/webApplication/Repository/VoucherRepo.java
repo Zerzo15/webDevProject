@@ -99,6 +99,12 @@ public interface VoucherRepo extends JpaRepository<Voucher, Long>, JpaSpecificat
         """)
     int countUse(@Param("id") long id);
 
+    /** Tra mot luot dung. Native de chay duoc ca voi voucher da xoa mem. */
+    @Modifying
+    @Query(value = "update vouchers set used_count = used_count - 1 where id = :id and used_count > 0",
+           nativeQuery = true)
+    int returnUse(@Param("id") long id);
+
     /** Khoi phuc kem tra lai ma goc (ma dang bi doi thanh <ma>__deleted_<id>). */
     @Modifying
     @Query(nativeQuery = true, value = """

@@ -368,7 +368,169 @@ class OrderApiTest {
         assertThat(statusInDatabase(id)).isEqualTo("PENDING_CONFIRMATION");
     }
 
+    // ---------- shop huy va giao that bai ----------
+
+    @ParameterizedTest
+    @ValueSource(strings = {"PENDING_CONFIRMATION", "AWAITING_PICKUP"})
+    void shopCancellingReturnsStockAndVoucher(String current) throws Exception {
+        long voucherId = claimedVoucher(an);
+        long id = orderWithVoucher();
+        setStatus(id, current);
+
+        shopMove(id, "CANCELLED", "OUT_OF_STOCK", null)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("CANCELLED"))
+            .andExpect(jsonPath("$.history[1].reason").value("OUT_OF_STOCK"));
+
+        assertThat(stock(shirt)).isEqualTo(5);
+        assertVoucherReturned(voucherId);
+
+        // Huy lan hai khong cong them lan nao
+        shopMove(id, "CANCELLED", "OUT_OF_STOCK", null).andExpect(status().isConflict());
+        assertThat(stock(shirt)).isEqualTo(5);
+        assertVoucherReturned(voucherId);
+
+        // Phieu tra ve dung lai duoc
+        orderWithVoucher();
+    }
+
+    @Test
+    void shopCancellingWorksWhenTheVoucherWasDeleted() throws Exception {
+        long voucherId = claimedVoucher(an);
+        long id = orderWithVoucher();
+        jdbc.update("update vouchers set deleted_at = now(6) where id = ?", voucherId);
+
+        shopMove(id, "CANCELLED", "SHOP_OTHER", "Ao bi loi").andExpect(status().isOk())
+            .andExpect(jsonPath("$.history[1].reason").value("SHOP_OTHER: Ao bi loi"));
+
+        assertThat(number("select used_count from vouchers where id = ?", voucherId)).isZero();
+    }
+
+    @Test
+    void failedDeliveryReturnsVoucherOnlyWhenGoodsArrive() throws Exception {
+        long voucherId = claimedVoucher(an);
+        long id = orderWithVoucher();
+        setStatus(id, "SHIPPING");
+
+        shopMove(id, "RETURNING", "UNREACHABLE", null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("RETURNING"));
+        assertThat(stock(shirt)).isEqualTo(3);
+        assertThat(number("select used_count from vouchers where id = ?", voucherId)).isEqualTo(1);
+        shopMove(id, "CANCELLED", "UNREACHABLE", null).andExpect(status().isConflict());
+
+        receive("staff@example.test", "STAFF", id).andExpect(status().isOk());
+        assertThat(stock(shirt)).isEqualTo(5);
+        assertVoucherReturned(voucherId);
+    }
+
+    @Test
+    void returnStartedByTheCustomerKeepsTheVoucherUsed() throws Exception {
+        long voucherId = claimedVoucher(an);
+        long id = orderWithVoucher();
+        setStatus(id, "SHIPPING");
+        cancel(an, id).andExpect(status().isOk());
+
+        receive("staff@example.test", "STAFF", id).andExpect(status().isOk());
+
+        assertThat(stock(shirt)).isEqualTo(5);
+        assertThat(number("select used_count from vouchers where id = ?", voucherId)).isEqualTo(1);
+        asCustomer(an, "/api/vouchers/mine").andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void shopCannotCancelOrReturnFromTheWrongStep() throws Exception {
+        long id = placedOrder(an, 1);
+
+        shopMove(id, "RETURNING", "UNREACHABLE", null).andExpect(status().isConflict());
+        setStatus(id, "SHIPPING");
+        shopMove(id, "CANCELLED", "OUT_OF_STOCK", null).andExpect(status().isConflict());
+
+        assertThat(statusInDatabase(id)).isEqualTo("SHIPPING");
+        assertThat(stock(shirt)).isEqualTo(4);
+    }
+
+    @Test
+    void reasonMustComeFromTheListOfTheRole() throws Exception {
+        long id = placedOrder(an, 1);
+
+        shopMove(id, "CANCELLED", null, null).andExpect(status().isBadRequest());
+        shopMove(id, "CANCELLED", "CHANGED_MIND", null).andExpect(status().isBadRequest());
+        shopMove(id, "CANCELLED", "SHOP_OTHER", "  ").andExpect(status().isBadRequest());
+        shopMove(id, "CANCELLED", "OUT_OF_STOCK", "x".repeat(201)).andExpect(status().isBadRequest());
+        String url = "/api/orders/" + id + "/cancel";
+        send(an, url, "").andExpect(status().isBadRequest());
+        send(an, url, "{\"reasonCode\":\"OUT_OF_STOCK\"}").andExpect(status().isBadRequest());
+        send(an, url, "{\"reasonCode\":\"OTHER\"}").andExpect(status().isBadRequest());
+        assertThat(statusInDatabase(id)).isEqualTo("PENDING_CONFIRMATION");
+
+        send(an, url, "{\"reasonCode\":\"OTHER\",\"note\":\"Doi y\"}").andExpect(status().isOk())
+            .andExpect(jsonPath("$.history[1].reason").value("OTHER: Doi y"));
+    }
+
+    @Test
+    void cancelReasonsDependOnTheRole() throws Exception {
+        asCustomer(an, "/api/orders/cancel-reasons")
+            .andExpect(jsonPath("$[0]").value("CHANGE_ADDRESS_OR_PHONE"))
+            .andExpect(jsonPath("$.length()").value(6));
+        mvc.perform(get("/api/orders/cancel-reasons").with(user("staff@example.test").roles("STAFF")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0]").value("OUT_OF_STOCK"));
+        mvc.perform(get("/api/orders/cancel-reasons")).andExpect(status().is4xxClientError());
+    }
+
+    @RepeatedTest(5)
+    void shopAndCustomerCancellingTogetherOnlyOneWins() throws Exception {
+        long voucherId = claimedVoucher(an);
+        long id = orderWithVoucher();
+
+        assertThat(atTheSameTime(
+            () -> statusOf(cancel(an, id)),
+            () -> statusOf(shopMove(id, "CANCELLED", "OUT_OF_STOCK", null)))).containsExactly(200, 409);
+
+        assertThat(stock(shirt)).isEqualTo(5);
+        // Ben thang quyet dinh so phan voucher
+        boolean shopWon = jdbc.queryForObject(
+            "select count(*) from order_status_history where order_id = ? and reason = 'OUT_OF_STOCK'",
+            Integer.class, id) == 1;
+        assertThat(number("select used_count from vouchers where id = ?", voucherId)).isEqualTo(shopWon ? 0 : 1);
+    }
+
+    /** Hai nhan vien cung bam huy mot don: kho va voucher chi duoc tra mot lan. */
+    @RepeatedTest(5)
+    void twoShopCancellationsTogetherReturnStockAndVoucherOnce() throws Exception {
+        long voucherId = claimedVoucher(an);
+        long id = orderWithVoucher();
+
+        assertThat(atTheSameTime(
+            () -> statusOf(shopMove(id, "CANCELLED", "OUT_OF_STOCK", null)),
+            () -> statusOf(shopMove(id, "CANCELLED", "UNREACHABLE", null)))).containsExactly(200, 409);
+
+        assertThat(stock(shirt)).isEqualTo(5);
+        assertVoucherReturned(voucherId);
+    }
+
     // ---------- ham tro giup ----------
+
+    /** An dat 2 ao bang voucher da nhan. */
+    private long orderWithVoucher() throws Exception {
+        addToCart(an, shirt, 2);
+        return idOf(place(an, UUID.randomUUID().toString(), order(code, "300000")).andExpect(status().isCreated()));
+    }
+
+    private ResultActions shopMove(long id, String to, String reasonCode, String note) throws Exception {
+        String json = "{\"to\":\"" + to + "\""
+            + (reasonCode == null ? "" : ",\"reasonCode\":\"" + reasonCode + "\"")
+            + (note == null ? "" : ",\"note\":\"" + note + "\"") + "}";
+        return mvc.perform(post("/api/admin/orders/" + id + "/transitions")
+            .with(user("staff@example.test").roles("STAFF")).with(csrf())
+            .contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    private void assertVoucherReturned(long voucherId) throws Exception {
+        assertThat(number("select used_count from vouchers where id = ?", voucherId)).isZero();
+        assertThat(number("select count(*) from voucher_usages where voucher_id = ?", voucherId)).isZero();
+        asCustomer(an, "/api/vouchers/mine").andExpect(jsonPath("$.length()").value(1));
+    }
 
     private String customer() {
         String unique = UUID.randomUUID().toString().replace("-", "");
@@ -448,7 +610,7 @@ class OrderApiTest {
     }
 
     private ResultActions cancel(String email, long orderId) throws Exception {
-        return send(email, "/api/orders/" + orderId + "/cancel", "{\"reason\":\"Doi y\"}");
+        return send(email, "/api/orders/" + orderId + "/cancel", "{\"reasonCode\":\"CHANGED_MIND\"}");
     }
 
     private ResultActions receive(String email, String role, long orderId) throws Exception {

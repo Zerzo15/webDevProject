@@ -56,6 +56,7 @@ import com.example.webApplication.Service.MyUserDetailsService;
 import com.example.webApplication.Service.OtpService;
 import com.example.webApplication.Service.RefreshTokenService;
 import com.example.webApplication.Service.UserService;
+import com.example.webApplication.Service.order.AdminOrderQueryService;
 import com.example.webApplication.Service.order.OrderCancellationService;
 import com.example.webApplication.Service.order.OrderProgressService;
 
@@ -106,6 +107,9 @@ class SecurityConfigurationTest {
 
     @MockitoBean
     private OrderCancellationService orderCancellationService;
+
+    @MockitoBean
+    private AdminOrderQueryService adminOrderQueryService;
 
     @Test
     void healthEndpointChecksDatabaseAndOmitsDocumentCsp() throws Exception {

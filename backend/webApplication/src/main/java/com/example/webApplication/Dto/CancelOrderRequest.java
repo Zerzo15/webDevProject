@@ -1,5 +1,5 @@
 package com.example.webApplication.Dto;
 
-/** reason co the bo trong. */
-public record CancelOrderRequest(String reason) {
+/** reasonCode bat buoc, lay tu GET /api/orders/cancel-reasons; note bat buoc khi chon ly do khac. */
+public record CancelOrderRequest(String reasonCode, String note) {
 }
