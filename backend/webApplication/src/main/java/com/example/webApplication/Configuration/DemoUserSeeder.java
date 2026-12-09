@@ -7,6 +7,7 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,6 +23,7 @@ import com.example.webApplication.Repository.UserRepo;
  * and {@code app.demo.enabled=true}.
  */
 @Component
+@Order(1)
 @Profile("demo")
 @ConditionalOnProperty(name = "app.demo.enabled", havingValue = "true")
 public class DemoUserSeeder implements ApplicationRunner {
