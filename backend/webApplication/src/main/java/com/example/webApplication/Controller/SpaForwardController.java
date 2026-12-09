@@ -10,8 +10,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 public class SpaForwardController {
 
     @GetMapping({
-        "/{segment:^(?!api$|assets$|error$)[^.]*}",
-        "/{segment:^(?!api$|assets$|error$)[^.]*}/**"
+        "/{segment:^(?!api$|assets$|error$|uploads$)[^.]*}",
+        "/{segment:^(?!api$|assets$|error$|uploads$)[^.]*}/**"
     })
     public String forwardSpa() {
         return "forward:/index.html";
