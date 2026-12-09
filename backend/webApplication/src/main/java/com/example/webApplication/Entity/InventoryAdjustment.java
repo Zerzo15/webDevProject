@@ -1,7 +1,5 @@
 package com.example.webApplication.Entity;
 
-import java.time.Instant;
-
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -15,7 +13,7 @@ import jakarta.persistence.Table;
  */
 @Entity
 @Table(name = "inventory_adjustments")
-public class InventoryAdjustment {
+public class InventoryAdjustment extends Auditable {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -33,21 +31,14 @@ public class InventoryAdjustment {
     @Column(nullable = false, updatable = false)
     private String reason;
 
-    @Column(name = "created_by", nullable = false, updatable = false, length = 100)
-    private String createdBy;
-
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private Instant createdAt = Instant.now();
-
     protected InventoryAdjustment() {}
 
     public InventoryAdjustment(long productVariantId, int delta, int quantityAfter,
-                               String reason, String createdBy) {
+                               String reason) {
         this.productVariantId = productVariantId;
         this.delta = delta;
         this.quantityAfter = quantityAfter;
         this.reason = reason;
-        this.createdBy = createdBy;
     }
 
     public long getId() { return id; }
@@ -55,6 +46,4 @@ public class InventoryAdjustment {
     public int getDelta() { return delta; }
     public int getQuantityAfter() { return quantityAfter; }
     public String getReason() { return reason; }
-    public String getCreatedBy() { return createdBy; }
-    public Instant getCreatedAt() { return createdAt; }
 }

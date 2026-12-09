@@ -36,7 +36,7 @@ public class InventoryAdjustmentService {
 
     /** Doi kho va ghi lich su chung mot giao dich: loi o dau thi ca hai cung huy. */
     @Transactional
-    public StockAdjustmentResponse adjust(String email, long variantId, StockAdjustRequest request) {
+    public StockAdjustmentResponse adjust(long variantId, StockAdjustRequest request) {
         BigDecimal raw = request.delta();
         if (raw == null || raw.signum() == 0 || raw.abs().compareTo(BigDecimal.valueOf(MAX_DELTA)) > 0
                 || raw.stripTrailingZeros().scale() > 0) {
@@ -50,10 +50,9 @@ public class InventoryAdjustmentService {
         }
 
         int quantityAfter = inventoryService.adjust(variantId, delta);
-        // Cot created_by dai 100, email dai toi 150
-        String actor = email.length() <= 100 ? email : email.substring(0, 100);
+        // created_by / created_at do Auditable tu dien
         return StockAdjustmentResponse.from(adjustmentRepo.save(
-            new InventoryAdjustment(variantId, delta, quantityAfter, reason, actor)));
+            new InventoryAdjustment(variantId, delta, quantityAfter, reason)));
     }
 
     @Transactional(readOnly = true)

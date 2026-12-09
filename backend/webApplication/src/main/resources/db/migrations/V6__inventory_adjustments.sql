@@ -8,8 +8,13 @@ CREATE TABLE inventory_adjustments (
     quantity_after INT NOT NULL,
     reason VARCHAR(255) NOT NULL,
 
+    -- Cot audit cua Auditable.java
     created_at DATETIME(6) NOT NULL,
-    created_by VARCHAR(100) NOT NULL,
+    created_by VARCHAR(100) DEFAULT NULL,
+    updated_at DATETIME(6) DEFAULT NULL,
+    updated_by VARCHAR(100) DEFAULT NULL,
+    deleted_at DATETIME(6) DEFAULT NULL,
+    deleted_by VARCHAR(100) DEFAULT NULL,
 
     PRIMARY KEY (id),
     KEY idx_inventory_adjustments_variant_id (product_variant_id),
