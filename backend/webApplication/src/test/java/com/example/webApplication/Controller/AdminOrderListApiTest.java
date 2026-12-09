@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -227,7 +228,7 @@ class AdminOrderListApiTest {
                     + "\"address\":\"12 Le Loi\",\"expectedTotal\":180000}"))
             .andExpect(status().isCreated())
             .andReturn().getResponse().getContentAsString();
-        return Long.parseLong(body.substring(body.indexOf(':') + 1, body.indexOf(',')));
+        return ((Number) JsonPath.read(body, "$.id")).longValue();
     }
 
     private ResultActions send(String email, String role, String url, String json) throws Exception {

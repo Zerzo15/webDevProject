@@ -495,6 +495,20 @@ class OrderApiTest {
         assertThat(number("select used_count from vouchers where id = ?", voucherId)).isEqualTo(shopWon ? 0 : 1);
     }
 
+    /** Hai nhan vien cung bam huy mot don: kho va voucher chi duoc tra mot lan. */
+    @RepeatedTest(5)
+    void twoShopCancellationsTogetherReturnStockAndVoucherOnce() throws Exception {
+        long voucherId = claimedVoucher(an);
+        long id = orderWithVoucher();
+
+        assertThat(atTheSameTime(
+            () -> statusOf(shopMove(id, "CANCELLED", "OUT_OF_STOCK", null)),
+            () -> statusOf(shopMove(id, "CANCELLED", "UNREACHABLE", null)))).containsExactly(200, 409);
+
+        assertThat(stock(shirt)).isEqualTo(5);
+        assertVoucherReturned(voucherId);
+    }
+
     // ---------- ham tro giup ----------
 
     /** An dat 2 ao bang voucher da nhan. */

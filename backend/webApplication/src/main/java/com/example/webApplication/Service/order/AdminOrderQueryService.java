@@ -66,7 +66,11 @@ public class AdminOrderQueryService {
     public AdminOrderResponse get(long orderId) {
         Order order = orderRepo.findById(orderId)
             .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
-        String email = orderRepo.findOwners(List.of(orderId)).get(0).getEmail();
+        // Truy van chu don la SQL thuan nen khong tu bao loi neu thieu hang: bao 404 thay vi IndexOutOfBounds
+        String email = orderRepo.findOwners(List.of(orderId)).stream()
+            .findFirst()
+            .map(OrderRepo.OrderOwner::getEmail)
+            .orElseThrow(() -> new ResourceNotFoundException("Order owner not found"));
         return new AdminOrderResponse(email, orderViews.toResponse(order, true));
     }
 

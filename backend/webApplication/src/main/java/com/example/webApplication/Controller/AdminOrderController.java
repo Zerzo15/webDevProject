@@ -50,7 +50,10 @@ public class AdminOrderController {
         this.queryService = queryService;
     }
 
-    /** from/to dang ISO, vi du 2026-12-01T00:00:00Z. */
+    /**
+     * from/to dang ISO, vi du 2026-12-01T00:00:00Z.
+     * paymentMethod chi nhan mot gia tri (he thong hien chi co COD); can loc nhieu phuong thuc thi doi sang danh sach.
+     */
     @GetMapping
     public PageResponse<AdminOrderSummaryResponse> list(
             @RequestParam(required = false) OrderStatus status,
