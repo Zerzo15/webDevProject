@@ -14,8 +14,6 @@ import { NotFoundPage } from './pages/NotFoundPage';
 import { VouchersPage } from './pages/VouchersPage';
 import { CheckoutPage } from './pages/CheckoutPage';
 import { CartPage } from './pages/CartPage';
-import { CategoriesPage } from './pages/admin/CategoriesPage';
-import { ProductsPage } from './pages/admin/ProductsPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RegisterPage } from './pages/RegisterPage';
 import { VerifyOtpPage } from './pages/VerifyOtpPage';
