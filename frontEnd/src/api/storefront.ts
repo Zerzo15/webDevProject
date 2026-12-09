@@ -1,3 +1,4 @@
+import axiosClient from './axiosClient';
 import { listCategories, listProducts, type Category, type Product } from './catalog';
 
 /**
@@ -21,4 +22,9 @@ export async function listShopCategories(): Promise<Category[]> {
     active: true,
   });
   return response.content;
+}
+
+/** Adds one variant to the signed-in customer's cart (CUSTOMER role only). */
+export async function addToCart(variantId: number, quantity = 1): Promise<void> {
+  await axiosClient.post('/cart/items', { variantId, quantity });
 }
