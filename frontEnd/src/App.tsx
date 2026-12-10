@@ -13,6 +13,7 @@ import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { VouchersPage } from './pages/VouchersPage';
 import { CheckoutPage } from './pages/CheckoutPage';
+import { CartPage } from './pages/CartPage';
 import { CategoriesPage } from './pages/admin/CategoriesPage';
 import { ProductsPage } from './pages/admin/ProductsPage';
 import { ProfilePage } from './pages/ProfilePage';
@@ -75,8 +76,8 @@ export default function App() {
               <Route path="/products/:id" element={<ProductDetailPage />} />
               <Route path="/showcase" element={<ComponentShowcase />} />
               <Route element={<RequireAuth />}>
-                <Route path="/cart" element={<div className="p-6">Giỏ hàng</div>} />
                 <Route element={<RequireAuth allowedRoles={['CUSTOMER']} />}>
+                  <Route path="/cart" element={<CartPage />} />
                   <Route path="/vouchers" element={<VouchersPage />} />
                   <Route path="/checkout" element={<CheckoutPage />} />
                 </Route>
