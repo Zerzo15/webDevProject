@@ -10,6 +10,7 @@ public record CheckoutPreviewResponse(
     List<Line> items,
     BigDecimal subtotal,
     BigDecimal shippingFee,
+    Long voucherId,
     String voucherCode,
     BigDecimal discountAmount,
     BigDecimal shippingDiscount,
@@ -26,6 +27,7 @@ public record CheckoutPreviewResponse(
             .toList();
         return new CheckoutPreviewResponse(
             lines, pricing.subtotal(), pricing.shippingFee(),
+            pricing.voucher() == null ? null : pricing.voucher().getId(),
             pricing.voucher() == null ? null : pricing.voucher().getCode(),
             pricing.discountAmount(), pricing.shippingDiscount(), pricing.total());
     }

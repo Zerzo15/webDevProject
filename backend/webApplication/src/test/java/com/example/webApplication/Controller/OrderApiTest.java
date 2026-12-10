@@ -62,6 +62,8 @@ class OrderApiTest {
     private String an;
     private String binh;
     private String code;
+    /** Id cua voucher vua tao trong test nay; don hang chon voucher bang id. */
+    private Long currentVoucherId;
 
     /** San pham 150.000d, hai bien the, moi bien the ton 5. */
     @BeforeEach
@@ -96,7 +98,7 @@ class OrderApiTest {
         long voucherId = claimedVoucher(an);
         addToCart(an, shirt, 2);
 
-        place(an, "k1", order(code, "300000"))
+        place(an, "k1", order(currentVoucherId, "300000"))
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.status").value("PENDING_CONFIRMATION"))
             .andExpect(jsonPath("$.recipientName").value("Nguyen Van An"))
@@ -160,8 +162,8 @@ class OrderApiTest {
         addToCart(binh, shirt, 1);
 
         assertThat(atTheSameTime(
-            () -> statusOf(place(an, "a", order(code, "165000"))),
-            () -> statusOf(place(binh, "b", order(code, "165000"))))).containsExactly(201, 409);
+            () -> statusOf(place(an, "a", order(currentVoucherId, "165000"))),
+            () -> statusOf(place(binh, "b", order(currentVoucherId, "165000"))))).containsExactly(201, 409);
 
         assertThat(stock(shirt)).isZero();
         assertThat(orderCount()).isEqualTo(1);
@@ -183,8 +185,8 @@ class OrderApiTest {
         addToCart(binh, shirt, 1);
 
         assertThat(atTheSameTime(
-            () -> statusOf(place(an, "a", order(code, "300000"))),
-            () -> statusOf(place(binh, "b", order(code, "300000"))))).containsExactly(201, 201);
+            () -> statusOf(place(an, "a", order(currentVoucherId, "300000"))),
+            () -> statusOf(place(binh, "b", order(currentVoucherId, "300000"))))).containsExactly(201, 201);
 
         assertThat(number("select used_count from vouchers where id = ?", voucherId)).isEqualTo(2);
         assertThat(stock(shirt)).isEqualTo(3);
@@ -222,7 +224,7 @@ class OrderApiTest {
 
         voucher();
         addToCart(an, shirt, 2);
-        place(an, "k1", order(code, "300000"))
+        place(an, "k1", order(currentVoucherId, "300000"))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.message").value("VOUCHER_NOT_CLAIMED"));
 
@@ -293,10 +295,9 @@ class OrderApiTest {
     void oldOrderStillOpensAndRestocksAfterProductAndVoucherAreDeleted() throws Exception {
         long voucherId = claimedVoucher(an);
         addToCart(an, shirt, 2);
-        long id = idOf(place(an, "k1", order(code, "300000")));
+        long id = idOf(place(an, "k1", order(currentVoucherId, "300000")));
         jdbc.update("update products set deleted_at = now(6) where id = ?", product.getId());
-        jdbc.update("update vouchers set deleted_at = now(6), code = ? where id = ?",
-            code + "__deleted_" + voucherId, voucherId);
+        jdbc.update("update vouchers set deleted_at = now(6) where id = ?", voucherId);
 
         asCustomer(an, "/api/orders/" + id)
             .andExpect(jsonPath("$.items[0].productName").value("Ao thun kiem thu don hang"))
@@ -312,7 +313,7 @@ class OrderApiTest {
     void cancellingBeforeShippingRestocksButTheVoucherIsLost(String current) throws Exception {
         long voucherId = claimedVoucher(an);
         addToCart(an, shirt, 2);
-        long id = idOf(place(an, "k1", order(code, "300000")));
+        long id = idOf(place(an, "k1", order(currentVoucherId, "300000")));
         setStatus(id, current);
 
         cancel(an, id)
@@ -514,7 +515,7 @@ class OrderApiTest {
     /** An dat 2 ao bang voucher da nhan. */
     private long orderWithVoucher() throws Exception {
         addToCart(an, shirt, 2);
-        return idOf(place(an, UUID.randomUUID().toString(), order(code, "300000")).andExpect(status().isCreated()));
+        return idOf(place(an, UUID.randomUUID().toString(), order(currentVoucherId, "300000")).andExpect(status().isCreated()));
     }
 
     private ResultActions shopMove(long id, String to, String reasonCode, String note) throws Exception {
@@ -560,7 +561,8 @@ class OrderApiTest {
             values (now(6), ?, 'PERCENT', 10, 0, ?, ?, 10, 0, true)
             """, code, Timestamp.from(Instant.now().minus(Duration.ofDays(1))),
             Timestamp.from(Instant.now().plus(Duration.ofDays(30))));
-        return jdbc.queryForObject("select id from vouchers where code = ?", Long.class, code);
+        currentVoucherId = jdbc.queryForObject("select id from vouchers where code = ?", Long.class, code);
+        return currentVoucherId;
     }
 
     private long claimedVoucher(String email) throws Exception {
@@ -587,10 +589,10 @@ class OrderApiTest {
         return mvc.perform(get(url).with(user(email).roles("CUSTOMER"))).andExpect(status().isOk());
     }
 
-    private static String order(String voucherCode, String expectedTotal) {
+    private static String order(Long voucherId, String expectedTotal) {
         return "{\"recipientName\":\"Nguyen Van An\",\"phone\":\"0901234567\","
             + "\"address\":\"12 Le Loi, Quan 1\",\"note\":\"Giao gio hanh chinh\","
-            + (voucherCode == null ? "" : "\"voucherCode\":\"" + voucherCode + "\",")
+            + (voucherId == null ? "" : "\"voucherId\":" + voucherId + ",")
             + "\"x\":0,\"expectedTotal\":" + expectedTotal + "}";
     }
 

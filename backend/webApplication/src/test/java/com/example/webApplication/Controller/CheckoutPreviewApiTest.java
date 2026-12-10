@@ -48,6 +48,7 @@ class CheckoutPreviewApiTest {
     private long productId;
     private long variantId;
     private String code;
+    private Long currentVoucherId;
 
     /** San pham 150.000d, ton 3. */
     @BeforeEach
@@ -99,15 +100,40 @@ class CheckoutPreviewApiTest {
     }
 
     @Test
-    void claimedVoucherTypedInLowercaseIsApplied() throws Exception {
+    void claimedVoucherIsAppliedById() throws Exception {
         addToCart(2);
         claim(voucher("0", Duration.ofDays(30)));
 
-        preview(withCode(code.toLowerCase()))
+        preview(withVoucher(currentVoucherId))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.voucherCode").value(code))
             .andExpect(jsonPath("$.discountAmount").value(30000))
             .andExpect(jsonPath("$.total").value(300000.0));
+    }
+
+    @Test
+    void vouchersWithTheSameCodeAreToldApartById() throws Exception {
+        addToCart(2);
+        long tenPercent = voucher("0", Duration.ofDays(30));
+        jdbc.update("""
+            insert into vouchers (created_at, code, type, discount_value, min_order_amount,
+                                  start_date, end_date, usage_limit, used_count, is_active)
+            values (now(6), ?, 'PERCENT', 20, 0, ?, ?, 10, 0, true)
+            """, code, at(Duration.ofDays(-1)), at(Duration.ofDays(30)));
+        long twentyPercent = jdbc.queryForObject(
+            "select max(id) from vouchers where code = ?", Long.class, code);
+        claim(tenPercent);
+        claim(twentyPercent);
+
+        preview(withVoucher(tenPercent))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.voucherId").value(tenPercent))
+            .andExpect(jsonPath("$.voucherCode").value(code))
+            .andExpect(jsonPath("$.discountAmount").value(30000));
+        preview(withVoucher(twentyPercent))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.voucherId").value(twentyPercent))
+            .andExpect(jsonPath("$.discountAmount").value(60000));
     }
 
     @Test
@@ -116,8 +142,8 @@ class CheckoutPreviewApiTest {
         long voucherId = voucher("0", Duration.ofDays(30));
         claim(voucherId);
 
-        preview(withCode(code)).andExpect(status().isOk());
-        preview(withCode(code)).andExpect(status().isOk());
+        preview(withVoucher(currentVoucherId)).andExpect(status().isOk());
+        preview(withVoucher(currentVoucherId)).andExpect(status().isOk());
 
         assertThat(number("select stock_quantity from product_variants where id = ?", variantId)).isEqualTo(3);
         assertThat(number("select used_count from vouchers where id = ?", voucherId)).isZero();
@@ -131,13 +157,13 @@ class CheckoutPreviewApiTest {
         addToCart(1);
         long voucherId = voucher("0", Duration.ofDays(30));
 
-        preview(withCode(code))
+        preview(withVoucher(currentVoucherId))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.message").value("VOUCHER_NOT_CLAIMED"));
 
         claim(voucherId);
         jdbc.update("update user_vouchers set used_at = now(6) where voucher_id = ?", voucherId);
-        preview(withCode(code))
+        preview(withVoucher(currentVoucherId))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.message").value("VOUCHER_NOT_CLAIMED"));
     }
@@ -148,13 +174,13 @@ class CheckoutPreviewApiTest {
         long voucherId = voucher("200000", Duration.ofDays(30));
         claim(voucherId);
 
-        preview(withCode(code))
+        preview(withVoucher(currentVoucherId))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.message").value("VOUCHER_MIN_ORDER_NOT_MET"));
 
         jdbc.update("update vouchers set start_date = ?, end_date = ? where id = ?",
             at(Duration.ofDays(-30)), at(Duration.ofDays(-2)), voucherId);
-        preview(withCode(code))
+        preview(withVoucher(currentVoucherId))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.message").value("VOUCHER_EXPIRED"));
     }
@@ -163,7 +189,7 @@ class CheckoutPreviewApiTest {
     void unknownCodeIsNotFound() throws Exception {
         addToCart(1);
 
-        preview(withCode("KHONGCO")).andExpect(status().isNotFound());
+        preview(withVoucher(999_999_999L)).andExpect(status().isNotFound());
     }
 
     @Test
@@ -210,8 +236,8 @@ class CheckoutPreviewApiTest {
         return asBuyer("/api/checkout/preview", json);
     }
 
-    private static String withCode(String voucherCode) {
-        return "{\"voucherCode\":\"" + voucherCode + "\"}";
+    private static String withVoucher(Long voucherId) {
+        return "{\"voucherId\":" + voucherId + "}";
     }
 
     private void addToCart(int quantity) throws Exception {
@@ -230,7 +256,8 @@ class CheckoutPreviewApiTest {
                                   start_date, end_date, usage_limit, used_count, is_active)
             values (now(6), ?, 'PERCENT', 10, ?, ?, ?, 10, 0, true)
             """, code, minOrder, at(Duration.ofDays(-1)), at(endsIn));
-        return jdbc.queryForObject("select id from vouchers where code = ?", Long.class, code);
+        currentVoucherId = jdbc.queryForObject("select id from vouchers where code = ?", Long.class, code);
+        return currentVoucherId;
     }
 
     private static Timestamp at(Duration fromNow) {

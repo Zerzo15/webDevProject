@@ -4,9 +4,9 @@ import { money, voucherCondition, voucherTitle } from './voucherText';
 type Props = {
   vouchers: VoucherCardData[];
   subtotal: number;
-  selected: string | null;
+  selected: number | null;
   disabled?: boolean;
-  onSelect: (code: string | null) => void;
+  onSelect: (voucherId: number | null) => void;
 };
 
 /** Lý do không chọn được; null nghĩa là chọn được. Server vẫn kiểm tra lại. */
@@ -33,12 +33,12 @@ export function VoucherPicker({ vouchers, subtotal, selected, disabled, onSelect
 
       {vouchers.map((voucher) => {
         const reason = blockedReason(voucher, subtotal);
-        const chosen = selected === voucher.code;
+        const chosen = selected === voucher.id;
         return (
           <label key={voucher.id}
             className={`${row} ${chosen ? 'border-black' : 'border-neutral-300'} ${reason ? 'opacity-50' : 'cursor-pointer'}`}>
             <input type="radio" name="voucher" className="mt-1 accent-[#e60012]"
-              checked={chosen} disabled={reason !== null} onChange={() => onSelect(voucher.code)} />
+              checked={chosen} disabled={reason !== null} onChange={() => onSelect(voucher.id)} />
             <span className="text-sm">
               <span className="block font-semibold">{voucherTitle(voucher)}</span>
               <span className="block text-neutral-500">{voucher.code} · {voucherCondition(voucher)}</span>

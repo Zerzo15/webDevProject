@@ -22,12 +22,6 @@ import jakarta.persistence.LockModeType;
  */
 public interface VoucherRepo extends JpaRepository<Voucher, Long>, JpaSpecificationExecutor<Voucher> {
 
-    Optional<Voucher> findByCode(String code);
-
-    boolean existsByCode(String code);
-
-    boolean existsByCodeAndIdNot(String code, long id);
-
     /** Khoa dong khi Admin sua, de khach khong nhan chen vao giua. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select v from Voucher v where v.id = :id")
@@ -105,13 +99,13 @@ public interface VoucherRepo extends JpaRepository<Voucher, Long>, JpaSpecificat
            nativeQuery = true)
     int returnUse(@Param("id") long id);
 
-    /** Khoi phuc kem tra lai ma goc (ma dang bi doi thanh <ma>__deleted_<id>). */
+    /** Khoi phuc voucher da xoa mem. */
     @Modifying
     @Query(nativeQuery = true, value = """
-        update vouchers set deleted_at = null, deleted_by = null, code = :code
+        update vouchers set deleted_at = null, deleted_by = null
         where id = :id and deleted_at is not null
         """)
-    int restoreDeletedById(@Param("id") long id, @Param("code") String code);
+    int restoreDeletedById(@Param("id") long id);
 
     @Modifying
     @Query(nativeQuery = true, value = "delete from vouchers where id = :id and deleted_at is not null")

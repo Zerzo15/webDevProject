@@ -38,7 +38,6 @@ import com.example.webApplication.Specification.SpecificationBuilder;
 public class VoucherService {
 
     private static final Pattern CODE_PATTERN = Pattern.compile("^[A-Z0-9]{1,30}$");
-    private static final String DELETED_MARK = "__deleted_";
     /** Lon nhat ma cot decimal(12,2) chua duoc. */
     private static final BigDecimal MAX_AMOUNT = new BigDecimal("9999999999.99");
     /** Voucher chi co hieu luc toi da bay nhieu thang ke tu luc tao. */
@@ -85,10 +84,7 @@ public class VoucherService {
     public VoucherResponse create(VoucherRequest request) {
         Voucher voucher = new Voucher();
         apply(voucher, request);
-        if (voucherRepo.existsByCode(voucher.getCode())) {
-            throw new VoucherConflictException("Voucher code already exists");
-        }
-        return VoucherResponse.from(saveOrConflict(voucher));
+        return VoucherResponse.from(voucherRepo.saveAndFlush(voucher));
     }
 
     @Transactional
@@ -99,33 +95,23 @@ public class VoucherService {
             throw new VoucherConflictException(
                 "Voucher has been claimed; delete it and create a new one");
         }
-        // Kiem tra trung ma TRUOC khi doi entity: truy van sau khi doi se tu flush va nem loi UNIQUE
-        if (request != null && request.code() != null
-                && voucherRepo.existsByCodeAndIdNot(request.code(), id)) {
-            throw new VoucherConflictException("Voucher code already exists");
-        }
         apply(voucher, request);
-        return VoucherResponse.from(saveOrConflict(voucher));
+        return VoucherResponse.from(voucherRepo.saveAndFlush(voucher));
     }
 
-    /** Doi ma thanh <ma>__deleted_<id> de ma cu dung lai duoc (cot code la UNIQUE ca ban da xoa). */
+    /** Code duoc phep trung nhau (voucher nhan dien bang id) nen khong can doi ma khi xoa. */
     @Transactional
     public void softDelete(long id, String actor) {
         Voucher voucher = activeVoucher(id);
-        voucher.setCode(voucher.getCode() + DELETED_MARK + id);
         voucher.softDelete(actor);
         voucherRepo.save(voucher);
     }
 
     @Transactional
     public void restore(long id) {
-        Voucher voucher = voucherRepo.findDeletedById(id)
+        voucherRepo.findDeletedById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Deleted voucher not found"));
-        String originalCode = originalCode(voucher.getCode());
-        if (voucherRepo.existsByCode(originalCode)) {
-            throw new VoucherConflictException("Voucher code " + originalCode + " is already in use");
-        }
-        if (voucherRepo.restoreDeletedById(id, originalCode) != 1) {
+        if (voucherRepo.restoreDeletedById(id) != 1) {
             throw new ResourceNotFoundException("Deleted voucher not found");
         }
     }
@@ -169,20 +155,6 @@ public class VoucherService {
     private Voucher activeVoucher(long id) {
         return voucherRepo.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Voucher not found"));
-    }
-
-    private Voucher saveOrConflict(Voucher voucher) {
-        try {
-            return voucherRepo.saveAndFlush(voucher);
-        } catch (DataIntegrityViolationException ex) {
-            // Hai Admin cung tao mot ma: kiem tra truoc lot, rang buoc UNIQUE bat lai
-            throw new VoucherConflictException("Voucher code already exists");
-        }
-    }
-
-    private static String originalCode(String storedCode) {
-        int mark = storedCode.lastIndexOf(DELETED_MARK);
-        return mark < 0 ? storedCode : storedCode.substring(0, mark);
     }
 
     /** Kiem tra va ap du lieu vao voucher. Khong dong den claimed_count va used_count. */

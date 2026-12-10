@@ -35,11 +35,11 @@ export function CheckoutPage() {
       .catch(() => setError('Không tải được ví voucher.'));
   }, []);
 
-  const select = async (code: string | null) => {
+  const select = async (voucherId: number | null) => {
     setBusy(true);
     setError(null);
     try {
-      setPreview(await previewCheckout(code));
+      setPreview(await previewCheckout(voucherId));
     } catch (cause) {
       setError(explain(cause)); // giữ lựa chọn và số tiền đang đúng trước đó
     } finally {
@@ -64,7 +64,7 @@ export function CheckoutPage() {
           </ul>
 
           <VoucherPicker vouchers={vouchers} subtotal={preview.subtotal}
-            selected={preview.voucherCode} disabled={busy} onSelect={(code) => void select(code)} />
+            selected={preview.voucherId} disabled={busy} onSelect={(voucherId) => void select(voucherId)} />
 
           <dl className="space-y-1 text-sm">
             <Row label="Tiền hàng" value={money(preview.subtotal)} />
