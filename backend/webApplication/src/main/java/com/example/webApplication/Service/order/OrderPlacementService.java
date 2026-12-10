@@ -107,7 +107,7 @@ public class OrderPlacementService {
         }
 
         // Kiem tra gio, ton, voucher va tinh tien; gio trong thi bao loi o day
-        CheckoutService.Quote quote = checkoutService.quote(email, request.voucherCode());
+        CheckoutService.Quote quote = checkoutService.quote(email, request.voucherId());
         OrderPricing pricing = quote.pricing();
         if (pricing.total().compareTo(request.expectedTotal()) != 0) {
             throw new PriceChangedException();

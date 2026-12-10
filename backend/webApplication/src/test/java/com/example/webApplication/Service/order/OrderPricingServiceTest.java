@@ -39,7 +39,6 @@ class OrderPricingServiceTest {
     @Test
     void withoutVoucherAddsTheShippingFee() {
         assertPricing(service.price(USER, money("200000"), null), "0", "0", "230000");
-        assertPricing(service.price(USER, money("200000"), "  "), "0", "0", "230000");
     }
 
     @Test
@@ -47,35 +46,35 @@ class OrderPricingServiceTest {
         Voucher voucher = claimed("SALE", VoucherType.PERCENT, "50");
         voucher.setMaxDiscountAmount(money("40000"));
 
-        assertPricing(service.price(USER, money("200000"), "SALE"), "40000", "0", "190000");
+        assertPricing(service.price(USER, money("200000"), 1L), "40000", "0", "190000");
     }
 
     @Test
     void fixedAmountNeverExceedsSubtotalAndShippingIsStillCharged() {
         claimed("BIG", VoucherType.FIXED_AMOUNT, "500000");
 
-        assertPricing(service.price(USER, money("200000"), "BIG"), "200000", "0", "30000");
+        assertPricing(service.price(USER, money("200000"), 1L), "200000", "0", "30000");
     }
 
     @Test
     void freeShipRemovesTheShippingFee() {
         claimed("SHIP", VoucherType.FREESHIP, "0");
 
-        assertPricing(service.price(USER, money("200000"), " ship "), "0", "30000", "200000");
+        assertPricing(service.price(USER, money("200000"), 1L), "0", "30000", "200000");
     }
 
     @Test
     void unclaimedVoucherIsRejected() {
         claimed("SALE", VoucherType.PERCENT, "10");
 
-        assertThatThrownBy(() -> service.price(USER + 1, money("200000"), "SALE"))
+        assertThatThrownBy(() -> service.price(USER + 1, money("200000"), 1L))
             .isInstanceOf(VoucherNotApplicableException.class)
             .hasMessage("VOUCHER_NOT_CLAIMED");
     }
 
     @Test
-    void unknownCodeIsNotFound() {
-        assertThatThrownBy(() -> service.price(USER, money("200000"), "NOPE"))
+    void unknownVoucherIdIsNotFound() {
+        assertThatThrownBy(() -> service.price(USER, money("200000"), 999L))
             .isInstanceOf(ResourceNotFoundException.class);
     }
 
@@ -88,7 +87,7 @@ class OrderPricingServiceTest {
         voucher.setDiscountValue(money(value));
         voucher.setStartDate(Instant.now().minusSeconds(3600));
         voucher.setEndDate(Instant.now().plusSeconds(3600));
-        when(voucherRepo.findByCode(code)).thenReturn(Optional.of(voucher));
+        when(voucherRepo.findById(1L)).thenReturn(Optional.of(voucher));
         when(userVoucherRepo.existsByUserIdAndVoucherIdAndUsedAtIsNull(USER, 1)).thenReturn(true);
         return voucher;
     }
