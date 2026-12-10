@@ -1,7 +1,9 @@
 package com.example.webApplication.Service;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -39,9 +41,10 @@ public class VoucherService {
     private static final String DELETED_MARK = "__deleted_";
     /** Lon nhat ma cot decimal(12,2) chua duoc. */
     private static final BigDecimal MAX_AMOUNT = new BigDecimal("9999999999.99");
-    /** Ngay ngoai khoang nay la nhap nham; nam qua lon con lam database tu choi. */
-    private static final Instant MIN_DATE = Instant.parse("2000-01-01T00:00:00Z");
-    private static final Instant MAX_DATE = Instant.parse("2100-01-01T00:00:00Z");
+    /** Voucher chi co hieu luc toi da bay nhieu thang ke tu luc tao. */
+    private static final int MAX_VALID_MONTHS = 2;
+    /** Cho phep ngay bat dau lech chut it so voi luc tao, de form mo san "bay gio" khong bi tu choi. */
+    private static final Duration START_GRACE = Duration.ofMinutes(5);
     private static final Set<String> SORT_FIELDS = Set.of(
         "code", "type", "discountValue", "minOrderAmount",
         "startDate", "endDate", "usedCount", "createdAt");
@@ -233,8 +236,15 @@ public class VoucherService {
                 || !request.endDate().isAfter(request.startDate())) {
             throw new InvalidVoucherException("End date must be after start date");
         }
-        if (request.startDate().isBefore(MIN_DATE) || request.endDate().isAfter(MAX_DATE)) {
-            throw new InvalidVoucherException("Dates must be between 2000 and 2100");
+        // Moc la luc tao voucher (entity moi mang gio hien tai; khi sua thi la gio tao ban dau)
+        Instant createdAt = voucher.getCreatedAt();
+        if (request.startDate().isBefore(createdAt.minus(START_GRACE))) {
+            throw new InvalidVoucherException("Start date must not be before the voucher creation time");
+        }
+        Instant latestEnd = createdAt.atZone(ZoneOffset.UTC).plusMonths(MAX_VALID_MONTHS).toInstant();
+        if (request.endDate().isAfter(latestEnd)) {
+            throw new InvalidVoucherException(
+                "Voucher can be valid for at most " + MAX_VALID_MONTHS + " months from its creation");
         }
 
         // Bo trong thi giu gia tri dang co (voucher moi: mac dinh cua entity)

@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 import org.junit.jupiter.api.AfterEach;
@@ -49,8 +50,9 @@ import com.example.webApplication.Repository.UserRepo;
 class VoucherApiTest {
 
     private static final String BASE = "/api/admin/vouchers";
-    private static final String START = "2030-01-01T00:00:00Z";
-    private static final String END = "2030-12-31T00:00:00Z";
+    // Voucher chi co hieu luc toi da 2 thang ke tu luc tao, nen ngay phai tinh tu bay gio
+    private static final String START = Instant.now().plus(1, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS).toString();
+    private static final String END = Instant.now().plus(30, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS).toString();
 
     @Autowired private MockMvc mvc;
     @Autowired private JdbcTemplate jdbc;
@@ -166,8 +168,8 @@ class VoucherApiTest {
             case "VALUE_TOO_LARGE" -> body(code, "FIXED_AMOUNT", "10000000000", null, "0", START, END, 10);
             case "MAX_DISCOUNT_TOO_LARGE" -> body(code, "PERCENT", "10", "10000000000", "0", START, END, 10);
             case "MIN_ORDER_TOO_LARGE" -> body(code, "PERCENT", "10", null, "10000000000", START, END, 10);
-            case "END_DATE_TOO_FAR" -> body(code, "PERCENT", "10", null, "0", START, "+20000-01-01T00:00:00Z", 10);
-            case "START_DATE_TOO_OLD" -> body(code, "PERCENT", "10", null, "0", "1999-12-31T00:00:00Z", END, 10);
+            case "END_DATE_TOO_FAR" -> body(code, "PERCENT", "10", null, "0", START, Instant.now().plus(70, ChronoUnit.DAYS).toString(), 10);
+            case "START_DATE_TOO_OLD" -> body(code, "PERCENT", "10", null, "0", Instant.now().minus(1, ChronoUnit.DAYS).toString(), END, 10);
             default -> throw new IllegalArgumentException(scenario);
         };
 
