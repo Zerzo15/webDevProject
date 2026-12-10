@@ -19,6 +19,9 @@ import { ProfilePage } from './pages/ProfilePage';
 import { RegisterPage } from './pages/RegisterPage';
 import { VerifyOtpPage } from './pages/VerifyOtpPage';
 import { AdminUsersPage } from './pages/AdminUsersPage';
+import { HomePage } from './pages/shop/HomePage';
+import { ProductListPage } from './pages/shop/ProductListPage';
+import { ProductDetailPage } from './pages/shop/ProductDetailPage';
 
 function ComponentShowcase() {
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -66,10 +69,12 @@ export default function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/verify-otp" element={<VerifyOtpPage />} />
-            <Route element={<RequireAuth />}>
-              <Route element={<AppShell />}>
-                <Route path="/" element={<ComponentShowcase />} />
-                <Route path="/products" element={<div className="p-6">Danh sách sản phẩm</div>} />
+            <Route element={<AppShell />}>
+              <Route path="/" element={<HomePage />} />
+              <Route path="/products" element={<ProductListPage />} />
+              <Route path="/products/:id" element={<ProductDetailPage />} />
+              <Route path="/showcase" element={<ComponentShowcase />} />
+              <Route element={<RequireAuth />}>
                 <Route path="/cart" element={<div className="p-6">Giỏ hàng</div>} />
                 <Route element={<RequireAuth allowedRoles={['CUSTOMER']} />}>
                   <Route path="/vouchers" element={<VouchersPage />} />

@@ -85,8 +85,10 @@ const refreshAccessToken = async (): Promise<string> => {
   return refreshPromise;
 };
 
+// `/user/me` is the session bootstrap: an anonymous visitor must stay on the
+// public storefront instead of being sent to /login by the refresh failure path.
 const shouldSkipRefresh = (url: string | undefined): boolean =>
-  ['/user/login', '/user/register', '/user/verify-email', '/user/resend-verification', '/user/refresh-token', '/user/logout']
+  ['/user/login', '/user/register', '/user/verify-email', '/user/resend-verification', '/user/refresh-token', '/user/logout', '/user/me']
     .some((path) => url?.includes(path));
 
 axiosClient.interceptors.response.use(
