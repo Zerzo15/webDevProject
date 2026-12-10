@@ -66,7 +66,7 @@ const addRequestHeaders = (config: InternalAxiosRequestConfig) => {
 axiosClient.interceptors.request.use(addRequestHeaders);
 refreshClient.interceptors.request.use(addRequestHeaders);
 
-const refreshAccessToken = async (): Promise<string> => {
+export const refreshAccessToken = async (): Promise<string> => {
   if (!refreshPromise) {
     refreshPromise = refreshClient
       .post<TokenResponse>('/user/refresh-token')
@@ -85,11 +85,29 @@ const refreshAccessToken = async (): Promise<string> => {
   return refreshPromise;
 };
 
-// `/user/me` is the session bootstrap: an anonymous visitor must stay on the
-// public storefront instead of being sent to /login by the refresh failure path.
-const shouldSkipRefresh = (url: string | undefined): boolean =>
-  ['/user/login', '/user/register', '/user/verify-email', '/user/resend-verification', '/user/refresh-token', '/user/logout', '/user/me']
-    .some((path) => url?.includes(path));
+const AUTH_SKIP_PATHS = new Set([
+  '/user/login',
+  '/user/register',
+  '/user/verify-email',
+  '/user/resend-verification',
+  '/user/refresh-token',
+  '/user/logout',
+]);
+
+const normalizeApiPath = (url: string | undefined): string => {
+  if (!url) return '';
+  const withoutQuery = url.split('?')[0];
+  return withoutQuery.startsWith('/api/') ? withoutQuery.slice('/api'.length) : withoutQuery;
+};
+
+// `GET /user/me` is the session bootstrap: an anonymous visitor must stay on the
+// public storefront instead of being sent to /login by the refresh failure path,
+// while `PATCH /user/me` and `/user/me/change-password` still silently refresh.
+const shouldSkipRefresh = (url: string | undefined, method: string | undefined): boolean => {
+  const path = normalizeApiPath(url);
+  if (AUTH_SKIP_PATHS.has(path)) return true;
+  return path === '/user/me' && (method ?? 'get').toLowerCase() === 'get';
+};
 
 axiosClient.interceptors.response.use(
   (response) => response,
@@ -99,7 +117,7 @@ axiosClient.interceptors.response.use(
       error.response?.status !== 401
       || !original
       || original._retry
-      || shouldSkipRefresh(original.url)
+      || shouldSkipRefresh(original.url, original.method)
     ) {
       return Promise.reject(error);
     }

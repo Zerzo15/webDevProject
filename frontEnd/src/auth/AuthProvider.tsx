@@ -7,7 +7,11 @@ import {
 } from 'react';
 import axios from 'axios';
 
-import axiosClient, { setAccessToken } from '../api/axiosClient';
+import axiosClient, {
+  getAccessToken,
+  refreshAccessToken,
+  setAccessToken,
+} from '../api/axiosClient';
 import { AuthContext, type AuthContextValue, type CurrentUser } from './AuthContext';
 
 const SESSION_ERROR = 'Could not verify your session. Check your connection and try again.';
@@ -20,8 +24,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refreshUser = useCallback(async () => {
     setAuthError(null);
     try {
-      const response = await axiosClient.get<CurrentUser>('/user/me');
-      setUser(response.data);
+      if (!getAccessToken()) {
+        await refreshAccessToken();
+      }
+      try {
+        const response = await axiosClient.get<CurrentUser>('/user/me');
+        setUser(response.data);
+      } catch (error) {
+        if (axios.isAxiosError(error) && error.response?.status === 401) {
+          await refreshAccessToken();
+          const response = await axiosClient.get<CurrentUser>('/user/me');
+          setUser(response.data);
+          return;
+        }
+        throw error;
+      }
     } catch (error) {
       if (axios.isAxiosError(error) && [401, 403].includes(error.response?.status ?? 0)) {
         setAccessToken(null);

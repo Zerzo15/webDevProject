@@ -1,5 +1,6 @@
 package com.example.webApplication.Service;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -19,7 +20,8 @@ import com.example.webApplication.Repository.UserRepo;
 
 @Service 
 public class RefreshTokenService {
-    
+    private static final long ROTATION_GRACE_SECONDS = 60;
+
     private RefreshTokenRepo refreshRepo;
     private UserRepo userRepo;
     private final JWTService jwtService;
@@ -72,7 +74,13 @@ public class RefreshTokenService {
             .orElseThrow(() -> new RefreshTokenException("Refresh token not found or expired"));
 
         if (oldToken.isRevoked()) {
-            revokeAllByUser(oldToken.getUser().getId());
+            Instant graceCutoff = Instant.now().minusSeconds(ROTATION_GRACE_SECONDS);
+            boolean recentlyRotated = refreshRepo.existsByUser_IdAndRevokedFalseAndCreatedAtAfter(
+                oldToken.getUser().getId(), graceCutoff
+            );
+            if (!recentlyRotated) {
+                revokeAllByUser(oldToken.getUser().getId());
+            }
             throw new RefreshTokenException("Token revoked");
         }
         verifyToken(oldToken);
@@ -82,16 +90,29 @@ public class RefreshTokenService {
                 || user.getDeletedAt() != null) {
             throw new RefreshTokenException("User is not eligible to refresh tokens");
         }
-        oldToken.setRevoked(true);
-        refreshRepo.save(oldToken);
 
-        String newRefreshToken = createToken(user.getEmail());
         String accessToken = jwtService.generateToken(
             user.getEmail(),
             user.getRole().name()
         );
 
+        // Skip rotation if the token was issued within the grace window so concurrent
+        // tab mounts or rapid reloads do not revoke each other's refresh token.
+        if (oldToken.getCreatedAt() != null
+                && oldToken.getCreatedAt().isAfter(Instant.now().minusSeconds(ROTATION_GRACE_SECONDS))) {
+            return new TokenRespond(accessToken, request.token());
+        }
+
+        oldToken.setRevoked(true);
+        refreshRepo.save(oldToken);
+
+        String newRefreshToken = createToken(user.getEmail());
+
         return new TokenRespond(accessToken, newRefreshToken);
+    }
+
+    public Duration getRefreshTokenTtl() {
+        return Duration.ofMillis(refreshExpired);
     }
 
     @Transactional(noRollbackFor = RefreshTokenException.class)

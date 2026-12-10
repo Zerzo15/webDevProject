@@ -55,7 +55,13 @@ public class SecurityConfiguration {
             .csrfTokenRequestHandler(requestHandler)
 
             //ignoring these api because it required no session xsrf-token
-            .ignoringRequestMatchers("/api/user/login", "/api/user/register", "/api/user/verify-email", "/api/user/resend-verification")
+            .ignoringRequestMatchers(
+                "/api/user/login",
+                "/api/user/register",
+                "/api/user/verify-email",
+                "/api/user/resend-verification",
+                "/api/user/refresh-token"
+            )
         );
 
         httpSecurity.sessionManagement(session -> session
