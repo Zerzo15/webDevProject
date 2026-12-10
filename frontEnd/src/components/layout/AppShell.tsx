@@ -2,8 +2,26 @@ import { useState } from 'react';
 import { Link, Outlet } from 'react-router';
 import { Menu, X, ShoppingBag, User } from 'lucide-react';
 
+import { useAuth } from '../../auth/AuthContext';
+
+type NavItem = { to: string; label: string };
+
+/** Menu theo vai trò: khách và CUSTOMER mua hàng, STAFF và ADMIN quản trị. */
+function navItemsFor(role: string | undefined): NavItem[] {
+  const items: NavItem[] = [{ to: '/products', label: 'Sản phẩm' }];
+  if (role === 'CUSTOMER') {
+    items.push({ to: '/vouchers', label: 'Voucher' }, { to: '/orders', label: 'Đơn hàng' });
+  }
+  if (role === 'ADMIN') items.push({ to: '/admin/categories', label: 'Quản trị' });
+  if (role === 'STAFF') items.push({ to: '/staff/orders', label: 'Xử lý đơn' });
+  return items;
+}
+
 export function AppShell() {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const { user } = useAuth();
+  const navItems = navItemsFor(user?.role);
+  const canShop = !user || user.role === 'CUSTOMER';
 
   return (
     <div className="min-h-screen flex flex-col bg-white text-neutral-900">
@@ -29,19 +47,21 @@ export function AppShell() {
 
           {/* Desktop Nav */}
           <nav className="hidden md:flex items-center gap-6 flex-1 ml-6 font-semibold text-sm">
-            <Link to="/products" className="py-5 hover:text-[#e60012]">Sản phẩm</Link>
-            <Link to="/vouchers" className="py-5 hover:text-[#e60012]">Voucher</Link>
-            <Link to="/admin/categories" className="py-5 hover:text-[#e60012]">Quản trị</Link>
+            {navItems.map((item) => (
+              <Link key={item.to} to={item.to} className="py-5 hover:text-[#e60012]">{item.label}</Link>
+            ))}
           </nav>
 
           {/* Right Icons (>= 44px touch targets) */}
           <div className="flex items-center gap-1">
-            <Link to="/login" aria-label="Tài khoản" className="min-w-[44px] min-h-[44px] grid place-items-center hover:bg-neutral-100">
+            <Link to={user ? '/profile' : '/login'} aria-label="Tài khoản" className="min-w-[44px] min-h-[44px] grid place-items-center hover:bg-neutral-100">
               <User className="w-5 h-5" />
             </Link>
-            <Link to="/cart" aria-label="Giỏ hàng" className="min-w-[44px] min-h-[44px] grid place-items-center hover:bg-neutral-100 relative">
-              <ShoppingBag className="w-5 h-5" />
-            </Link>
+            {canShop && (
+              <Link to="/cart" aria-label="Giỏ hàng" className="min-w-[44px] min-h-[44px] grid place-items-center hover:bg-neutral-100 relative">
+                <ShoppingBag className="w-5 h-5" />
+              </Link>
+            )}
           </div>
         </div>
       </header>
@@ -58,9 +78,9 @@ export function AppShell() {
               </button>
             </div>
             <Link to="/" onClick={() => setDrawerOpen(false)} className="min-h-[44px] flex items-center font-medium">Trang chủ</Link>
-            <Link to="/products" onClick={() => setDrawerOpen(false)} className="min-h-[44px] flex items-center font-medium">Sản phẩm</Link>
-            <Link to="/vouchers" onClick={() => setDrawerOpen(false)} className="min-h-[44px] flex items-center font-medium">Voucher</Link>
-            <Link to="/admin/categories" onClick={() => setDrawerOpen(false)} className="min-h-[44px] flex items-center font-medium">Quản trị</Link>
+            {navItems.map((item) => (
+              <Link key={item.to} to={item.to} onClick={() => setDrawerOpen(false)} className="min-h-[44px] flex items-center font-medium">{item.label}</Link>
+            ))}
           </div>
         </div>
       )}

@@ -1,9 +1,11 @@
 import { Link, Outlet, useLocation } from 'react-router-dom';
 
+/** Khu quản trị: chỉ Admin. Đơn hàng và tồn kho nằm ở khu /staff (Admin cũng dùng được). */
 const NAV_ITEMS = [
   { to: '/admin/categories', label: 'Danh mục' },
   { to: '/admin/products', label: 'Sản phẩm' },
-  { to: '/admin/orders', label: 'Đơn hàng' },
+  { to: '/staff/orders', label: 'Đơn hàng' },
+  { to: '/staff/inventory', label: 'Tồn kho' },
   { to: '/admin/vouchers', label: 'Voucher' },
   { to: '/admin/users', label: 'Người dùng' },
 ];
