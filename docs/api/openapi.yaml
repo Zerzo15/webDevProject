@@ -1,275 +1,1428 @@
 openapi: 3.0.3
 info:
-  title: Admin User API
+  title: WELO E-Commerce API
   version: 1.0.0
   description: |
-    Administration endpoints for managing users. All endpoints require an
-    authenticated caller with the ADMIN role and are served under
-    `/api/admin/users`.
+    Complete REST API specification for the WELO fashion e-commerce platform.
 
-    Pagination follows the shared conventions in
-    `docs/shared-pagination-and-filtering.md`: `page` is zero-based, `size`
-    must be one of `10`, `20`, `50`, `100` (default `10`), and repeated `sort`
-    parameters use `field,asc` / `field,desc`. The default order is
-    `createdAt,desc`.
+    Authentication uses short-lived JWT Bearer access tokens paired with an
+    `HttpOnly; SameSite=Strict` rotating `refresh_token` cookie scoped to `/api/user`.
+    State-changing endpoints (`POST`, `PUT`, `PATCH`, `DELETE`) also require the
+    double-submit `XSRF-TOKEN` cookie and `X-XSRF-TOKEN` header (except `/api/user/login`,
+    `/api/user/register`, `/api/user/verify-email`, `/api/user/resend-verification`).
+
+    Pagination follows `docs/shared-pagination-and-filtering.md`: `page` is zero-based,
+    `size` accepts `10`, `20`, `50`, or `100` (default `10`), and repeated `sort`
+    query parameters use `field,asc` / `field,desc`.
 
 servers:
-  - url: /
-    description: Current server
+  - url: http://localhost:8080
+    description: Local development
+  - url: https://welo-frontend-production.up.railway.app
+    description: Production
 
 tags:
+  - name: Health
+  - name: Auth & Profile
   - name: Admin Users
-    description: User administration (ADMIN only)
+  - name: Categories
+  - name: Tags
+  - name: Products
+  - name: Product Images
+  - name: Cart
+  - name: Checkout
+  - name: Vouchers (Customer)
+  - name: Admin Vouchers
+  - name: Orders (Customer)
+  - name: Admin Orders
+  - name: Admin Inventory
 
 paths:
+  /api/health:
+    get:
+      tags: [Health]
+      summary: Health probe (database & storage)
+      operationId: health
+      responses:
+        "200":
+          description: Database and storage are reachable
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: UP }
+                  database: { type: string, example: UP }
+                  storage: { type: string, example: UP }
+        "503":
+          description: Database or storage probe failed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: DOWN }
+                  database: { type: string, example: DOWN }
+                  storage: { type: string, example: UP }
+
+  /api/user/register:
+    post:
+      tags: [Auth & Profile]
+      summary: Register customer account and send email OTP
+      operationId: registerUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "200":
+          description: Account created (pending email verification)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDto"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /api/user/verify-email:
+    post:
+      tags: [Auth & Profile]
+      summary: Verify email address with 6-character OTP
+      operationId: verifyEmail
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyEmailRequest"
+      responses:
+        "200":
+          description: Email verified
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "400": { $ref: "#/components/responses/BadRequest" }
+
+  /api/user/resend-verification:
+    post:
+      tags: [Auth & Profile]
+      summary: Resend email verification OTP
+      operationId: resendVerification
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResendVerificationRequest"
+      responses:
+        "200":
+          description: Generic success response (avoids account enumeration)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /api/user/login:
+    post:
+      tags: [Auth & Profile]
+      summary: Log in with email or phone (rate-limited)
+      operationId: loginUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Returns JWT access token and sets HttpOnly refresh_token cookie
+          headers:
+            Set-Cookie:
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenRespond"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /api/user/refresh-token:
+    post:
+      tags: [Auth & Profile]
+      summary: Rotate refresh_token cookie and issue new access token
+      operationId: refreshToken
+      responses:
+        "200":
+          description: Returns new JWT access token and rotated refresh_token cookie
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenRespond"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/user/logout:
+    post:
+      tags: [Auth & Profile]
+      summary: Revoke refresh token and clear cookie
+      operationId: logout
+      responses:
+        "204":
+          description: Logged out
+
+  /api/user/me:
+    get:
+      tags: [Auth & Profile]
+      summary: Get current authenticated user's profile
+      operationId: getCurrentProfile
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Profile details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileResponse"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    patch:
+      tags: [Auth & Profile]
+      summary: Update current authenticated user's profile
+      operationId: updateCurrentProfile
+      security:
+        - bearerAuth: []
+        - csrfCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProfileRequest"
+      responses:
+        "200":
+          description: Updated profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileResponse"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/user/me/change-password:
+    post:
+      tags: [Auth & Profile]
+      summary: Change current user's password and revoke active refresh tokens
+      operationId: changePassword
+      security:
+        - bearerAuth: []
+        - csrfCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordRequest"
+      responses:
+        "204": { description: Password changed }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
   /api/admin/users:
     get:
       tags: [Admin Users]
-      summary: List users
-      description: |
-        Lists active users, or soft-deleted users when `deletedOnly=true`.
-        Filtering, sorting, and pagination are performed by the database.
+      summary: List users (ADMIN only)
       operationId: listUsers
       security:
         - bearerAuth: []
       parameters:
         - name: keyword
           in: query
-          required: false
-          description: Case-insensitive match against email, phone, or full name.
-          schema:
-            type: string
+          schema: { type: string }
         - name: role
           in: query
-          required: false
-          schema:
-            $ref: '#/components/schemas/UserRoleStatus'
+          schema: { $ref: "#/components/schemas/UserRoleStatus" }
         - name: accountStatus
           in: query
-          required: false
-          schema:
-            $ref: '#/components/schemas/AccountStatus'
+          schema: { $ref: "#/components/schemas/AccountStatus" }
         - name: emailVerified
           in: query
-          required: false
-          schema:
-            type: boolean
+          schema: { type: boolean }
         - name: createdFrom
           in: query
-          required: false
-          description: Inclusive lower bound for `createdAt` (ISO-8601 instant).
-          schema:
-            type: string
-            format: date-time
+          schema: { type: string, format: date-time }
         - name: createdTo
           in: query
-          required: false
-          description: Upper bound for `createdAt` (ISO-8601 instant).
-          schema:
-            type: string
-            format: date-time
+          schema: { type: string, format: date-time }
         - name: deletedOnly
           in: query
-          required: false
-          description: When true, only soft-deleted users are returned.
-          schema:
-            type: boolean
-            default: false
-        - name: page
-          in: query
-          required: false
-          description: Zero-based page number.
-          schema:
-            type: integer
-            minimum: 0
-            default: 0
-        - name: size
-          in: query
-          required: false
-          description: Page size. Only 10, 20, 50, and 100 are allowed.
-          schema:
-            type: integer
-            enum: [10, 20, 50, 100]
-            default: 10
-        - name: sort
-          in: query
-          required: false
-          description: |
-            Repeated sort expression in `field,asc` or `field,desc` form.
-            Allowed fields: `id`, `email`, `phone`, `fullName`, `role`,
-            `accountStatus`, `emailVerified`, `createdAt`, `updatedAt`.
-          style: form
-          explode: true
-          schema:
-            type: array
-            items:
-              type: string
-              example: createdAt,desc
+          schema: { type: boolean, default: false }
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
+        - $ref: "#/components/parameters/Sort"
       responses:
-        '200':
-          description: A page of users.
+        "200":
+          description: Page of users
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AdminUserPage'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
+                $ref: "#/components/schemas/AdminUserPage"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
     post:
       tags: [Admin Users]
-      summary: Create a user
-      description: |
-        Creates an active, email-verified user. The caller must supply a valid
-        email, a phone number, and a password longer than 8 characters.
+      summary: Create a user (ADMIN only)
       operationId: createUser
       security:
         - bearerAuth: []
+        - csrfCookie: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/AdminUserCreateRequest'
+              $ref: "#/components/schemas/AdminUserCreateRequest"
       responses:
-        '201':
-          description: User created.
+        "201":
+          description: User created
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AdminUserResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
+                $ref: "#/components/schemas/AdminUserResponse"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
 
   /api/admin/users/{id}:
     patch:
       tags: [Admin Users]
-      summary: Update a user's role or account status
-      description: |
-        At least one of `role` or `accountStatus` must be supplied. Updating a
-        user revokes all of their refresh tokens. The last active admin cannot
-        be demoted or disabled.
+      summary: Update user role or status (ADMIN only)
       operationId: updateUser
       security:
         - bearerAuth: []
         - csrfCookie: []
       parameters:
-        - $ref: '#/components/parameters/UserId'
+        - $ref: "#/components/parameters/PathId"
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/AdminUserUpdateRequest'
+              $ref: "#/components/schemas/AdminUserUpdateRequest"
       responses:
-        '200':
-          description: Updated user.
+        "200":
+          description: Updated user
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AdminUserResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
+                $ref: "#/components/schemas/AdminUserResponse"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
     delete:
       tags: [Admin Users]
-      summary: Soft-delete a user
-      description: |
-        Marks the user as deleted, locks the account, and revokes all refresh
-        tokens. The last active admin cannot be deleted.
+      summary: Soft-delete user (ADMIN only)
       operationId: softDeleteUser
       security:
         - bearerAuth: []
         - csrfCookie: []
       parameters:
-        - $ref: '#/components/parameters/UserId'
+        - $ref: "#/components/parameters/PathId"
       responses:
-        '204':
-          description: User soft-deleted.
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
+        "204": { description: Soft-deleted }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /api/admin/users/{id}/restore:
     post:
       tags: [Admin Users]
-      summary: Restore a soft-deleted user
+      summary: Restore soft-deleted user (ADMIN only)
       operationId: restoreUser
       security:
         - bearerAuth: []
         - csrfCookie: []
       parameters:
-        - $ref: '#/components/parameters/UserId'
+        - $ref: "#/components/parameters/PathId"
       responses:
-        '204':
-          description: User restored and reactivated.
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
+        "204": { description: Restored }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /api/admin/users/{id}/permanent:
     delete:
       tags: [Admin Users]
-      summary: Permanently delete a soft-deleted user
-      description: |
-        Permanently removes the user and, through the schema's ON DELETE
-        CASCADE rules, all dependent rows (body profile, cart, OTP codes,
-        refresh tokens, orders, and other user-owned records). The user must
-        already be soft-deleted.
+      summary: Permanently cascade-delete soft-deleted user (ADMIN only)
       operationId: permanentlyDeleteUser
       security:
         - bearerAuth: []
         - csrfCookie: []
       parameters:
-        - $ref: '#/components/parameters/UserId'
+        - $ref: "#/components/parameters/PathId"
       responses:
-        '204':
-          description: User permanently deleted.
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
+        "204": { description: Permanently deleted }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/categories:
+    get:
+      tags: [Categories]
+      summary: List categories (public read; ADMIN/STAFF see inactive & deletedOnly)
+      operationId: listCategories
+      parameters:
+        - name: keyword
+          in: query
+          schema: { type: string }
+        - name: parentId
+          in: query
+          schema: { type: integer, format: int64 }
+        - name: active
+          in: query
+          schema: { type: boolean }
+        - name: hasProducts
+          in: query
+          schema: { type: boolean }
+        - name: createdFrom
+          in: query
+          schema: { type: string, format: date-time }
+        - name: createdTo
+          in: query
+          schema: { type: string, format: date-time }
+        - name: deletedOnly
+          in: query
+          schema: { type: boolean, default: false }
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
+        - $ref: "#/components/parameters/Sort"
+      responses:
+        "200":
+          description: Page of categories
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryPage"
+    post:
+      tags: [Categories]
+      summary: Create category (ADMIN/STAFF)
+      operationId: createCategory
+      security:
+        - bearerAuth: []
+        - csrfCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryRequest"
+      responses:
+        "201":
+          description: Created category
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryResponse"
+        "400": { $ref: "#/components/responses/CatalogBadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/CatalogConflict" }
+
+  /api/categories/{id}:
+    get:
+      tags: [Categories]
+      summary: Get category by ID
+      operationId: getCategory
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+      responses:
+        "200":
+          description: Category
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryResponse"
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [Categories]
+      summary: Update category (ADMIN/STAFF)
+      operationId: updateCategory
+      security:
+        - bearerAuth: []
+        - csrfCookie: []
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryRequest"
+      responses:
+        "200":
+          description: Updated category
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryResponse"
+        "400": { $ref: "#/components/responses/CatalogBadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [Categories]
+      summary: Soft-delete category (ADMIN/STAFF)
+      operationId: softDeleteCategory
+      security:
+        - bearerAuth: []
+        - csrfCookie: []
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+      responses:
+        "204": { description: Soft-deleted }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/CatalogConflict" }
+
+  /api/categories/{id}/restore:
+    post:
+      tags: [Categories]
+      summary: Restore soft-deleted category (ADMIN/STAFF)
+      operationId: restoreCategory
+      security:
+        - bearerAuth: []
+        - csrfCookie: []
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+      responses:
+        "204": { description: Restored }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/categories/{id}/permanent:
+    delete:
+      tags: [Categories]
+      summary: Permanently delete category (ADMIN only)
+      operationId: purgeCategory
+      security:
+        - bearerAuth: []
+        - csrfCookie: []
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+      responses:
+        "204": { description: Permanently deleted }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/tags:
+    get:
+      tags: [Tags]
+      summary: List tags
+      operationId: listTags
+      parameters:
+        - name: keyword
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: List of tags
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TagResponse"
+    post:
+      tags: [Tags]
+      summary: Create tag (ADMIN/STAFF)
+      operationId: createTag
+      security:
+        - bearerAuth: []
+        - csrfCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TagRequest"
+      responses:
+        "201":
+          description: Created tag
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TagResponse"
+        "400": { $ref: "#/components/responses/CatalogBadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/products:
+    get:
+      tags: [Products]
+      summary: List and filter products (public read; ADMIN/STAFF see inactive & deletedOnly)
+      operationId: listProducts
+      parameters:
+        - name: keyword
+          in: query
+          schema: { type: string }
+        - name: categoryId
+          in: query
+          schema: { type: integer, format: int64 }
+        - name: minPrice
+          in: query
+          schema: { type: number }
+        - name: maxPrice
+          in: query
+          schema: { type: number }
+        - name: tagId
+          in: query
+          schema: { type: integer, format: int64 }
+        - name: inStock
+          in: query
+          schema: { type: boolean }
+        - name: active
+          in: query
+          schema: { type: boolean }
+        - name: variantSize
+          in: query
+          schema: { type: string }
+        - name: color
+          in: query
+          schema: { type: string }
+        - name: createdFrom
+          in: query
+          schema: { type: string, format: date-time }
+        - name: createdTo
+          in: query
+          schema: { type: string, format: date-time }
+        - name: deletedOnly
+          in: query
+          schema: { type: boolean, default: false }
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
+        - $ref: "#/components/parameters/Sort"
+      responses:
+        "200":
+          description: Page of products
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductPage"
+    post:
+      tags: [Products]
+      summary: Create product with variants and tags (ADMIN/STAFF)
+      operationId: createProduct
+      security:
+        - bearerAuth: []
+        - csrfCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductRequest"
+      responses:
+        "201":
+          description: Created product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductResponse"
+        "400": { $ref: "#/components/responses/CatalogBadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/products/{id}:
+    get:
+      tags: [Products]
+      summary: Get product details
+      operationId: getProduct
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+      responses:
+        "200":
+          description: Product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductResponse"
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [Products]
+      summary: Update product (ADMIN/STAFF)
+      operationId: updateProduct
+      security:
+        - bearerAuth: []
+        - csrfCookie: []
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductRequest"
+      responses:
+        "200":
+          description: Updated product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductResponse"
+        "400": { $ref: "#/components/responses/CatalogBadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [Products]
+      summary: Soft-delete product (ADMIN/STAFF)
+      operationId: softDeleteProduct
+      security:
+        - bearerAuth: []
+        - csrfCookie: []
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+      responses:
+        "204": { description: Soft-deleted }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/products/{id}/restore:
+    post:
+      tags: [Products]
+      summary: Restore soft-deleted product (ADMIN/STAFF)
+      operationId: restoreProduct
+      security:
+        - bearerAuth: []
+        - csrfCookie: []
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+      responses:
+        "204": { description: Restored }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/products/{id}/permanent:
+    delete:
+      tags: [Products]
+      summary: Permanently cascade-delete product and its images/variants/tags (ADMIN only)
+      operationId: purgeProduct
+      security:
+        - bearerAuth: []
+        - csrfCookie: []
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+      responses:
+        "204": { description: Permanently deleted }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/products/{productId}/images:
+    get:
+      tags: [Product Images]
+      summary: List product images (ADMIN/STAFF)
+      operationId: listProductImages
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ProductId"
+      responses:
+        "200":
+          description: Ordered list of images
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProductImageResponse"
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Product Images]
+      summary: Upload product image (ADMIN only; max 2 MB JPEG/PNG/WebP)
+      operationId: uploadProductImage
+      security:
+        - bearerAuth: []
+        - csrfCookie: []
+      parameters:
+        - $ref: "#/components/parameters/ProductId"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "201":
+          description: Uploaded image metadata and public URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductImageResponse"
+        "400": { $ref: "#/components/responses/CatalogBadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/products/{productId}/images/{imageId}:
+    delete:
+      tags: [Product Images]
+      summary: Delete product image (ADMIN only)
+      operationId: deleteProductImage
+      security:
+        - bearerAuth: []
+        - csrfCookie: []
+      parameters:
+        - $ref: "#/components/parameters/ProductId"
+        - $ref: "#/components/parameters/ImageId"
+      responses:
+        "204": { description: Deleted }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/products/{productId}/images/{imageId}/primary:
+    patch:
+      tags: [Product Images]
+      summary: Set image as primary product image (ADMIN only)
+      operationId: setPrimaryProductImage
+      security:
+        - bearerAuth: []
+        - csrfCookie: []
+      parameters:
+        - $ref: "#/components/parameters/ProductId"
+        - $ref: "#/components/parameters/ImageId"
+      responses:
+        "200":
+          description: Updated primary image
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductImageResponse"
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/products/{productId}/images/order:
+    put:
+      tags: [Product Images]
+      summary: Reorder product images (ADMIN only)
+      operationId: reorderProductImages
+      security:
+        - bearerAuth: []
+        - csrfCookie: []
+      parameters:
+        - $ref: "#/components/parameters/ProductId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReorderImagesRequest"
+      responses:
+        "200":
+          description: Reordered images
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProductImageResponse"
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/cart:
+    get:
+      tags: [Cart]
+      summary: Get current customer's shopping cart
+      operationId: getCart
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Cart with live stock availability and subtotal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CartResponse"
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/cart/items:
+    post:
+      tags: [Cart]
+      summary: Add item to cart (CUSTOMER)
+      operationId: addCartItem
+      security:
+        - bearerAuth: []
+        - csrfCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddCartItemRequest"
+      responses:
+        "200":
+          description: Updated cart
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CartResponse"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/cart/items/{itemId}:
+    put:
+      tags: [Cart]
+      summary: Update cart item quantity (CUSTOMER)
+      operationId: updateCartItem
+      security:
+        - bearerAuth: []
+        - csrfCookie: []
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCartItemRequest"
+      responses:
+        "200":
+          description: Updated cart
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CartResponse"
+    delete:
+      tags: [Cart]
+      summary: Remove item from cart (CUSTOMER)
+      operationId: removeCartItem
+      security:
+        - bearerAuth: []
+        - csrfCookie: []
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: Updated cart
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CartResponse"
+
+  /api/checkout/preview:
+    post:
+      tags: [Checkout]
+      summary: Preview checkout pricing with optional voucher (CUSTOMER)
+      operationId: checkoutPreview
+      security:
+        - bearerAuth: []
+        - csrfCookie: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckoutPreviewRequest"
+      responses:
+        "200":
+          description: Pricing breakdown
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckoutPreviewResponse"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/vouchers/available:
+    get:
+      tags: [Vouchers (Customer)]
+      summary: List claimable active vouchers (CUSTOMER)
+      operationId: listAvailableVouchers
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Available vouchers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/VoucherCardResponse"
+
+  /api/vouchers/mine:
+    get:
+      tags: [Vouchers (Customer)]
+      summary: List vouchers in customer's wallet (CUSTOMER)
+      operationId: listMyVouchers
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Claimed vouchers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/VoucherCardResponse"
+
+  /api/vouchers/{id}/claim:
+    post:
+      tags: [Vouchers (Customer)]
+      summary: Claim a voucher into customer's wallet (CUSTOMER)
+      operationId: claimVoucher
+      security:
+        - bearerAuth: []
+        - csrfCookie: []
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+      responses:
+        "201":
+          description: Claimed voucher
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VoucherCardResponse"
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/admin/vouchers:
+    get:
+      tags: [Admin Vouchers]
+      summary: List vouchers with filters (ADMIN only)
+      operationId: listAdminVouchers
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: code
+          in: query
+          schema: { type: string }
+        - name: type
+          in: query
+          schema: { $ref: "#/components/schemas/VoucherType" }
+        - name: active
+          in: query
+          schema: { type: boolean }
+        - name: validFrom
+          in: query
+          schema: { type: string, format: date-time }
+        - name: validTo
+          in: query
+          schema: { type: string, format: date-time }
+        - name: minOrderFrom
+          in: query
+          schema: { type: number }
+        - name: minOrderTo
+          in: query
+          schema: { type: number }
+        - name: deletedOnly
+          in: query
+          schema: { type: boolean, default: false }
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
+        - $ref: "#/components/parameters/Sort"
+      responses:
+        "200":
+          description: Page of vouchers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VoucherPage"
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Admin Vouchers]
+      summary: Create voucher (ADMIN only)
+      operationId: createVoucher
+      security:
+        - bearerAuth: []
+        - csrfCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VoucherRequest"
+      responses:
+        "201":
+          description: Created voucher
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VoucherResponse"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/admin/vouchers/{id}:
+    get:
+      tags: [Admin Vouchers]
+      summary: Get voucher by ID (ADMIN only)
+      operationId: getAdminVoucher
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+      responses:
+        "200":
+          description: Voucher
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VoucherResponse"
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [Admin Vouchers]
+      summary: Update voucher (ADMIN only)
+      operationId: updateVoucher
+      security:
+        - bearerAuth: []
+        - csrfCookie: []
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VoucherRequest"
+      responses:
+        "200":
+          description: Updated voucher
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VoucherResponse"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      tags: [Admin Vouchers]
+      summary: Soft-delete voucher (ADMIN only)
+      operationId: softDeleteVoucher
+      security:
+        - bearerAuth: []
+        - csrfCookie: []
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+      responses:
+        "204": { description: Soft-deleted }
+
+  /api/admin/vouchers/{id}/restore:
+    post:
+      tags: [Admin Vouchers]
+      summary: Restore soft-deleted voucher (ADMIN only)
+      operationId: restoreVoucher
+      security:
+        - bearerAuth: []
+        - csrfCookie: []
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+      responses:
+        "204": { description: Restored }
+
+  /api/admin/vouchers/{id}/permanent:
+    delete:
+      tags: [Admin Vouchers]
+      summary: Permanently delete voucher (ADMIN only)
+      operationId: hardDeleteVoucher
+      security:
+        - bearerAuth: []
+        - csrfCookie: []
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+      responses:
+        "204": { description: Permanently deleted }
+
+  /api/orders:
+    post:
+      tags: [Orders (Customer)]
+      summary: Place a COD order (idempotent via Idempotency-Key)
+      operationId: placeOrder
+      security:
+        - bearerAuth: []
+        - csrfCookie: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlaceOrderRequest"
+      responses:
+        "201":
+          description: Order created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderResponse"
+        "200":
+          description: Idempotent replay of existing order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderResponse"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    get:
+      tags: [Orders (Customer)]
+      summary: List current customer's orders (CUSTOMER)
+      operationId: listMyOrders
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: "#/components/schemas/OrderStatus" }
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
+        - $ref: "#/components/parameters/Sort"
+      responses:
+        "200":
+          description: Page of customer order summaries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderSummaryPage"
+
+  /api/orders/cancel-reasons:
+    get:
+      tags: [Orders (Customer)]
+      summary: Get allowed cancellation reason codes for caller's role
+      operationId: listCancelReasons
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: List of reason codes
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: string }
+
+  /api/orders/{id}:
+    get:
+      tags: [Orders (Customer)]
+      summary: Get customer's own order detail (IDOR-protected)
+      operationId: getMyOrder
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+      responses:
+        "200":
+          description: Order detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderResponse"
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/orders/{id}/cancel:
+    post:
+      tags: [Orders (Customer)]
+      summary: Customer cancels own order (CUSTOMER)
+      operationId: cancelMyOrder
+      security:
+        - bearerAuth: []
+        - csrfCookie: []
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelOrderRequest"
+      responses:
+        "200":
+          description: Updated order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderResponse"
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/orders/{id}/confirm-received:
+    post:
+      tags: [Orders (Customer)]
+      summary: Customer confirms order delivery (DELIVERED -> COMPLETED)
+      operationId: confirmOrderReceived
+      security:
+        - bearerAuth: []
+        - csrfCookie: []
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+      responses:
+        "200":
+          description: Completed order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderResponse"
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/admin/orders:
+    get:
+      tags: [Admin Orders]
+      summary: List all orders with filters (STAFF/ADMIN)
+      operationId: listAdminOrders
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: "#/components/schemas/OrderStatus" }
+        - name: from
+          in: query
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          schema: { type: string, format: date-time }
+        - name: minTotal
+          in: query
+          schema: { type: number }
+        - name: maxTotal
+          in: query
+          schema: { type: number }
+        - name: paymentMethod
+          in: query
+          schema: { type: string }
+        - name: keyword
+          in: query
+          schema: { type: string }
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
+        - $ref: "#/components/parameters/Sort"
+      responses:
+        "200":
+          description: Page of admin order summaries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOrderSummaryPage"
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/admin/orders/{id}:
+    get:
+      tags: [Admin Orders]
+      summary: Get full order detail including customer email and actor history (STAFF/ADMIN)
+      operationId: getAdminOrder
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+      responses:
+        "200":
+          description: Admin order detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOrderResponse"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/admin/orders/{id}/transitions:
+    post:
+      tags: [Admin Orders]
+      summary: Transition order status or cancel/mark returning (STAFF/ADMIN)
+      operationId: transitionAdminOrder
+      security:
+        - bearerAuth: []
+        - csrfCookie: []
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransitionRequest"
+      responses:
+        "200":
+          description: Updated order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderResponse"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/admin/orders/{id}/receive-return:
+    post:
+      tags: [Admin Orders]
+      summary: Confirm returned package received back at shop (RETURNING -> CANCELLED)
+      operationId: receiveOrderReturn
+      security:
+        - bearerAuth: []
+        - csrfCookie: []
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+      responses:
+        "200":
+          description: Cancelled order with stock restored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderResponse"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/admin/inventory/{variantId}/adjust:
+    post:
+      tags: [Admin Inventory]
+      summary: Manually adjust variant stock quantity (STAFF/ADMIN)
+      operationId: adjustInventory
+      security:
+        - bearerAuth: []
+        - csrfCookie: []
+      parameters:
+        - $ref: "#/components/parameters/VariantId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StockAdjustRequest"
+      responses:
+        "201":
+          description: Adjustment recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockAdjustmentResponse"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/admin/inventory/{variantId}/adjustments:
+    get:
+      tags: [Admin Inventory]
+      summary: Get stock adjustment history for a variant (STAFF/ADMIN)
+      operationId: getInventoryHistory
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/VariantId"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
+      responses:
+        "200":
+          description: Page of adjustments
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockAdjustmentPage"
+        "403": { $ref: "#/components/responses/Forbidden" }
 
 components:
   securitySchemes:
@@ -281,183 +1434,676 @@ components:
       type: apiKey
       in: cookie
       name: XSRF-TOKEN
-      description: Double-submit CSRF cookie required for state-changing requests.
+      description: Double-submit CSRF cookie matched by X-XSRF-TOKEN header.
 
   parameters:
-    UserId:
+    PathId:
       name: id
       in: path
       required: true
+      schema: { type: integer, format: int64, minimum: 1 }
+    ProductId:
+      name: productId
+      in: path
+      required: true
+      schema: { type: integer, format: int64, minimum: 1 }
+    ImageId:
+      name: imageId
+      in: path
+      required: true
+      schema: { type: integer, format: int64, minimum: 1 }
+    VariantId:
+      name: variantId
+      in: path
+      required: true
+      schema: { type: integer, format: int64, minimum: 1 }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 0, default: 0 }
+    Size:
+      name: size
+      in: query
+      schema: { type: integer, enum: [10, 20, 50, 100], default: 10 }
+    Sort:
+      name: sort
+      in: query
+      style: form
+      explode: true
       schema:
-        type: integer
-        format: int64
-        minimum: 1
+        type: array
+        items: { type: string, example: createdAt, desc }
 
   schemas:
     UserRoleStatus:
       type: string
       enum: [ADMIN, CUSTOMER, STAFF]
-
     AccountStatus:
       type: string
       enum: [ACTIVE, LOCKED]
+    VoucherType:
+      type: string
+      enum: [PERCENT, FIXED_AMOUNT, FREESHIP]
+    OrderStatus:
+      type: string
+      enum:
+        [
+          PENDING_CONFIRMATION,
+          AWAITING_PICKUP,
+          SHIPPING,
+          DELIVERED,
+          COMPLETED,
+          CANCELLED,
+          RETURNING,
+        ]
+    CartItemStatus:
+      type: string
+      enum: [AVAILABLE, INSUFFICIENT_STOCK, OUT_OF_STOCK, DISCONTINUED]
+
+    MessageResponse:
+      type: object
+      properties:
+        message: { type: string }
+
+    RegisterRequest:
+      type: object
+      required: [email, phone, password]
+      properties:
+        email: { type: string, format: email, example: customer@example.com }
+        phone: { type: string, example: "0901234567" }
+        password:
+          { type: string, format: password, minLength: 9, example: Password123 }
+
+    VerifyEmailRequest:
+      type: object
+      required: [email, code]
+      properties:
+        email: { type: string, format: email }
+        code: { type: string, example: A1B2C3 }
+
+    ResendVerificationRequest:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, format: email }
+
+    LoginRequest:
+      type: object
+      required: [loginId, password]
+      properties:
+        loginId:
+          {
+            type: string,
+            description: Email or phone number,
+            example: admin@welo.vn,
+          }
+        password: { type: string, format: password }
+
+    TokenRespond:
+      type: object
+      properties:
+        accessToken: { type: string }
+
+    UserDto:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        email: { type: string, format: email }
+        phone: { type: string }
+        role: { $ref: "#/components/schemas/UserRoleStatus" }
+        accountStatus: { $ref: "#/components/schemas/AccountStatus" }
+        createdAt: { type: string, format: date-time }
+
+    ProfileResponse:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        email: { type: string, format: email }
+        phone: { type: string }
+        fullName: { type: string, nullable: true }
+        role: { $ref: "#/components/schemas/UserRoleStatus" }
+        accountStatus: { $ref: "#/components/schemas/AccountStatus" }
+        emailVerified: { type: boolean }
+        createdAt: { type: string, format: date-time }
+
+    UpdateProfileRequest:
+      type: object
+      properties:
+        fullName: { type: string, maxLength: 100 }
+        phone: { type: string, maxLength: 20 }
+
+    ChangePasswordRequest:
+      type: object
+      required: [currentPassword, newPassword, confirmNewPassword]
+      properties:
+        currentPassword: { type: string, format: password }
+        newPassword: { type: string, format: password, minLength: 9 }
+        confirmNewPassword: { type: string, format: password, minLength: 9 }
 
     AdminUserCreateRequest:
       type: object
       required: [email, phone, password]
       properties:
-        email:
-          type: string
-          format: email
-          maxLength: 150
-          example: new.user@example.com
-        phone:
-          type: string
-          maxLength: 20
-          description: 9 to 15 digits, optionally prefixed with `+`.
-          example: '0912345678'
-        fullName:
-          type: string
-          maxLength: 100
-          example: New User
-        password:
-          type: string
-          format: password
-          minLength: 9
-          example: Password123
-        role:
-          allOf:
-            - $ref: '#/components/schemas/UserRoleStatus'
-          default: CUSTOMER
+        email: { type: string, format: email, maxLength: 150 }
+        phone: { type: string, maxLength: 20 }
+        fullName: { type: string, maxLength: 100 }
+        password: { type: string, format: password, minLength: 9 }
+        role: { $ref: "#/components/schemas/UserRoleStatus" }
 
     AdminUserUpdateRequest:
       type: object
-      description: At least one field must be supplied.
       properties:
-        role:
-          $ref: '#/components/schemas/UserRoleStatus'
-        accountStatus:
-          $ref: '#/components/schemas/AccountStatus'
-      anyOf:
-        - required: [role]
-        - required: [accountStatus]
+        role: { $ref: "#/components/schemas/UserRoleStatus" }
+        accountStatus: { $ref: "#/components/schemas/AccountStatus" }
 
     AdminUserResponse:
       type: object
       properties:
-        id:
-          type: integer
-          format: int64
-        email:
-          type: string
-          format: email
-        phone:
-          type: string
-        fullName:
-          type: string
-          nullable: true
-        role:
-          $ref: '#/components/schemas/UserRoleStatus'
-        accountStatus:
-          $ref: '#/components/schemas/AccountStatus'
-        emailVerified:
-          type: boolean
-        createdAt:
-          type: string
-          format: date-time
-        updatedAt:
-          type: string
-          format: date-time
-          nullable: true
-        createdBy:
-          type: string
-          nullable: true
-        updatedBy:
-          type: string
-          nullable: true
-        deletedAt:
-          type: string
-          format: date-time
-          nullable: true
-        deletedBy:
-          type: string
-          nullable: true
+        id: { type: integer, format: int64 }
+        email: { type: string, format: email }
+        phone: { type: string }
+        fullName: { type: string, nullable: true }
+        role: { $ref: "#/components/schemas/UserRoleStatus" }
+        accountStatus: { $ref: "#/components/schemas/AccountStatus" }
+        emailVerified: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time, nullable: true }
+        createdBy: { type: string, nullable: true }
+        updatedBy: { type: string, nullable: true }
+        deletedAt: { type: string, format: date-time, nullable: true }
+        deletedBy: { type: string, nullable: true }
 
-    AdminUserPage:
+    CategoryRequest:
       type: object
-      description: Pagination wrapper returned at the API boundary.
-      required: [content, page, size, totalElements, from, to]
+      required: [name]
       properties:
-        content:
+        name: { type: string }
+        slug: { type: string }
+        description: { type: string }
+        parentId: { type: integer, format: int64, nullable: true }
+        displayOrder: { type: integer }
+        active: { type: boolean }
+
+    CategoryResponse:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        slug: { type: string }
+        description: { type: string, nullable: true }
+        parentId: { type: integer, format: int64, nullable: true }
+        parentName: { type: string, nullable: true }
+        displayOrder: { type: integer }
+        active: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        createdBy: { type: string, nullable: true }
+        updatedAt: { type: string, format: date-time, nullable: true }
+        updatedBy: { type: string, nullable: true }
+        deletedAt: { type: string, format: date-time, nullable: true }
+        deletedBy: { type: string, nullable: true }
+
+    TagRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        slug: { type: string }
+
+    TagResponse:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        slug: { type: string }
+
+    VariantRequest:
+      type: object
+      required: [size, color, stockQuantity]
+      properties:
+        id: { type: integer, format: int64, nullable: true }
+        size: { type: string }
+        color: { type: string }
+        stockQuantity: { type: integer, minimum: 0 }
+
+    VariantResponse:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        size: { type: string }
+        color: { type: string }
+        stockQuantity: { type: integer }
+
+    ProductRequest:
+      type: object
+      required: [name, basePrice, categoryId, variants]
+      properties:
+        name: { type: string }
+        slug: { type: string }
+        description: { type: string }
+        brand: { type: string }
+        material: { type: string }
+        basePrice: { type: number }
+        weightGrams: { type: integer }
+        categoryId: { type: integer, format: int64 }
+        active: { type: boolean }
+        variants:
+          type: array
+          items: { $ref: "#/components/schemas/VariantRequest" }
+        tagIds:
+          type: array
+          items: { type: integer, format: int64 }
+
+    ProductResponse:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        slug: { type: string }
+        description: { type: string, nullable: true }
+        brand: { type: string, nullable: true }
+        material: { type: string, nullable: true }
+        basePrice: { type: number }
+        weightGrams: { type: integer }
+        categoryId: { type: integer, format: int64 }
+        categoryName: { type: string }
+        active: { type: boolean }
+        variants:
+          type: array
+          items: { $ref: "#/components/schemas/VariantResponse" }
+        tags:
+          type: array
+          items: { $ref: "#/components/schemas/TagResponse" }
+        primaryImageUrl: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        createdBy: { type: string, nullable: true }
+        updatedAt: { type: string, format: date-time, nullable: true }
+        updatedBy: { type: string, nullable: true }
+        deletedAt: { type: string, format: date-time, nullable: true }
+        deletedBy: { type: string, nullable: true }
+
+    ProductImageResponse:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        productId: { type: integer, format: int64 }
+        imageUrl: { type: string }
+        originalFilename: { type: string }
+        contentType: { type: string }
+        sizeBytes: { type: integer, format: int64 }
+        primary: { type: boolean }
+        displayOrder: { type: integer }
+
+    ReorderImagesRequest:
+      type: object
+      required: [imageIds]
+      properties:
+        imageIds:
+          type: array
+          items: { type: integer, format: int64 }
+
+    AddCartItemRequest:
+      type: object
+      required: [variantId, quantity]
+      properties:
+        variantId: { type: integer, format: int64 }
+        quantity: { type: integer, minimum: 1 }
+
+    UpdateCartItemRequest:
+      type: object
+      required: [quantity]
+      properties:
+        quantity: { type: integer, minimum: 1 }
+
+    CartItemResponse:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        variantId: { type: integer, format: int64 }
+        productId: { type: integer, format: int64 }
+        productName: { type: string }
+        size: { type: string }
+        color: { type: string }
+        unitPrice: { type: number }
+        quantity: { type: integer }
+        lineTotal: { type: number }
+        maxQuantity: { type: integer }
+        canIncrease: { type: boolean }
+        status: { $ref: "#/components/schemas/CartItemStatus" }
+
+    CartResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/CartItemResponse" }
+        subtotal: { type: number }
+
+    CheckoutPreviewRequest:
+      type: object
+      properties:
+        voucherCode: { type: string, nullable: true }
+
+    CheckoutPreviewResponse:
+      type: object
+      properties:
+        items:
           type: array
           items:
-            $ref: '#/components/schemas/AdminUserResponse'
-        page:
-          type: integer
-          description: Zero-based page number.
-        size:
-          type: integer
-        totalElements:
-          type: integer
-          format: int64
-        from:
-          type: integer
-          format: int64
-          description: One-based index of the first item; 0 when empty.
-        to:
-          type: integer
-          format: int64
-          description: One-based index of the last item; 0 when empty.
+            type: object
+            properties:
+              variantId: { type: integer, format: int64 }
+              productName: { type: string }
+              size: { type: string }
+              color: { type: string }
+              unitPrice: { type: number }
+              quantity: { type: integer }
+              lineTotal: { type: number }
+        subtotal: { type: number }
+        shippingFee: { type: number }
+        voucherCode: { type: string, nullable: true }
+        discountAmount: { type: number }
+        shippingDiscount: { type: number }
+        total: { type: number }
+
+    VoucherCardResponse:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        code: { type: string }
+        type: { $ref: "#/components/schemas/VoucherType" }
+        discountValue: { type: number }
+        maxDiscountAmount: { type: number, nullable: true }
+        minOrderAmount: { type: number }
+        startDate: { type: string, format: date-time }
+        endDate: { type: string, format: date-time }
+        usable: { type: boolean }
+        claimed: { type: boolean }
+
+    VoucherRequest:
+      type: object
+      required: [code, type, discountValue, startDate, endDate]
+      properties:
+        code: { type: string }
+        type: { $ref: "#/components/schemas/VoucherType" }
+        discountValue: { type: number }
+        maxDiscountAmount: { type: number, nullable: true }
+        minOrderAmount: { type: number }
+        startDate: { type: string, format: date-time }
+        endDate: { type: string, format: date-time }
+        usageLimit: { type: integer }
+        active: { type: boolean }
+
+    VoucherResponse:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        code: { type: string }
+        type: { $ref: "#/components/schemas/VoucherType" }
+        discountValue: { type: number }
+        maxDiscountAmount: { type: number, nullable: true }
+        minOrderAmount: { type: number }
+        startDate: { type: string, format: date-time }
+        endDate: { type: string, format: date-time }
+        usageLimit: { type: integer }
+        claimedCount: { type: integer }
+        usedCount: { type: integer }
+        used: { type: boolean }
+        active: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        createdBy: { type: string, nullable: true }
+        updatedAt: { type: string, format: date-time, nullable: true }
+        updatedBy: { type: string, nullable: true }
+        deletedAt: { type: string, format: date-time, nullable: true }
+
+    PlaceOrderRequest:
+      type: object
+      required: [recipientName, phone, address]
+      properties:
+        recipientName: { type: string }
+        phone: { type: string }
+        address: { type: string }
+        note: { type: string, nullable: true }
+        voucherCode: { type: string, nullable: true }
+        expectedTotal: { type: number, nullable: true }
+
+    OrderResponse:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        status: { $ref: "#/components/schemas/OrderStatus" }
+        createdAt: { type: string, format: date-time }
+        recipientName: { type: string }
+        recipientPhone: { type: string }
+        address: { type: string }
+        note: { type: string, nullable: true }
+        paymentMethod: { type: string, example: COD }
+        trackingCode: { type: string, nullable: true }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              variantId: { type: integer, format: int64 }
+              productName: { type: string }
+              size: { type: string }
+              color: { type: string }
+              unitPrice: { type: number }
+              quantity: { type: integer }
+              lineTotal: { type: number }
+        subtotal: { type: number }
+        shippingFee: { type: number }
+        voucherCode: { type: string, nullable: true }
+        discountAmount: { type: number }
+        shippingDiscount: { type: number }
+        total: { type: number }
+        history:
+          type: array
+          items:
+            type: object
+            properties:
+              from: { $ref: "#/components/schemas/OrderStatus" }
+              to: { $ref: "#/components/schemas/OrderStatus" }
+              changedAt: { type: string, format: date-time }
+              reason: { type: string, nullable: true }
+              changedBy: { type: string, nullable: true }
+
+    OrderSummaryResponse:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        status: { $ref: "#/components/schemas/OrderStatus" }
+        createdAt: { type: string, format: date-time }
+        total: { type: number }
+        itemCount: { type: integer, format: int64 }
+
+    AdminOrderSummaryResponse:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        status: { $ref: "#/components/schemas/OrderStatus" }
+        createdAt: { type: string, format: date-time }
+        customerEmail: { type: string }
+        recipientName: { type: string }
+        total: { type: number }
+        paymentMethod: { type: string }
+        itemCount: { type: integer, format: int64 }
+
+    AdminOrderResponse:
+      type: object
+      properties:
+        customerEmail: { type: string }
+        order: { $ref: "#/components/schemas/OrderResponse" }
+
+    CancelOrderRequest:
+      type: object
+      required: [reasonCode]
+      properties:
+        reasonCode: { type: string }
+        note: { type: string, nullable: true }
+
+    TransitionRequest:
+      type: object
+      required: [to]
+      properties:
+        to: { $ref: "#/components/schemas/OrderStatus" }
+        trackingCode: { type: string, nullable: true }
+        reasonCode: { type: string, nullable: true }
+        note: { type: string, nullable: true }
+
+    StockAdjustRequest:
+      type: object
+      required: [delta, reason]
+      properties:
+        delta: { type: number }
+        reason: { type: string }
+
+    StockAdjustmentResponse:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        variantId: { type: integer, format: int64 }
+        delta: { type: integer }
+        quantityAfter: { type: integer }
+        reason: { type: string }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    PageEnvelope:
+      type: object
+      required: [page, size, totalElements, from, to]
+      properties:
+        page: { type: integer }
+        size: { type: integer }
+        totalElements: { type: integer, format: int64 }
+        from: { type: integer, format: int64 }
+        to: { type: integer, format: int64 }
+
+    AdminUserPage:
+      allOf:
+        - $ref: "#/components/schemas/PageEnvelope"
+        - type: object
+          properties:
+            content:
+              type: array
+              items: { $ref: "#/components/schemas/AdminUserResponse" }
+
+    CategoryPage:
+      allOf:
+        - $ref: "#/components/schemas/PageEnvelope"
+        - type: object
+          properties:
+            content:
+              type: array
+              items: { $ref: "#/components/schemas/CategoryResponse" }
+
+    ProductPage:
+      allOf:
+        - $ref: "#/components/schemas/PageEnvelope"
+        - type: object
+          properties:
+            content:
+              type: array
+              items: { $ref: "#/components/schemas/ProductResponse" }
+
+    VoucherPage:
+      allOf:
+        - $ref: "#/components/schemas/PageEnvelope"
+        - type: object
+          properties:
+            content:
+              type: array
+              items: { $ref: "#/components/schemas/VoucherResponse" }
+
+    OrderSummaryPage:
+      allOf:
+        - $ref: "#/components/schemas/PageEnvelope"
+        - type: object
+          properties:
+            content:
+              type: array
+              items: { $ref: "#/components/schemas/OrderSummaryResponse" }
+
+    AdminOrderSummaryPage:
+      allOf:
+        - $ref: "#/components/schemas/PageEnvelope"
+        - type: object
+          properties:
+            content:
+              type: array
+              items: { $ref: "#/components/schemas/AdminOrderSummaryResponse" }
+
+    StockAdjustmentPage:
+      allOf:
+        - $ref: "#/components/schemas/PageEnvelope"
+        - type: object
+          properties:
+            content:
+              type: array
+              items: { $ref: "#/components/schemas/StockAdjustmentResponse" }
 
     ErrorResponse:
       type: object
       properties:
-        timestamp:
-          type: string
-          format: date-time
-        status:
-          type: string
-          example: '400'
-        error:
-          type: string
-          example: Invalid page request
-        message:
-          type: string
+        timestamp: { type: string, format: date-time }
+        status: { type: string }
+        error: { type: string }
+        message: { type: string }
+
+    CatalogErrorResponse:
+      allOf:
+        - $ref: "#/components/schemas/ErrorResponse"
+        - type: object
+          properties:
+            errors:
+              type: object
+              additionalProperties: { type: string }
 
   responses:
     BadRequest:
-      description: Invalid input, pagination, sort, or an empty PATCH body.
+      description: Invalid input or state transition
       content:
         application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    CatalogBadRequest:
+      description: Field-level catalog validation failure
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/CatalogErrorResponse" }
     Unauthorized:
-      description: Missing or invalid access token.
+      description: Missing, invalid, or expired credentials/token
       content:
         application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
     Forbidden:
-      description: The caller is authenticated but is not an ADMIN.
+      description: Authenticated user lacks required role or email verification
       content:
         application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
     NotFound:
-      description: The user does not exist (or is not soft-deleted where required).
+      description: Resource not found
       content:
         application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
     Conflict:
-      description: Email or phone number is already in use.
+      description: Conflict with current resource or stock/voucher state
       content:
         application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    CatalogConflict:
+      description: Catalog constraint conflict (e.g. duplicate slug or active products in category)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/CatalogErrorResponse" }
+    TooManyRequests:
+      description: Rate limit exceeded
+      headers:
+        Retry-After:
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
     InternalServerError:
-      description: Unexpected server error.
+      description: Unexpected server error
       content:
         application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
+          schema: { $ref: "#/components/schemas/ErrorResponse" }

@@ -23,10 +23,9 @@ import com.example.webApplication.Dto.ProductImageResponse;
 import com.example.webApplication.Dto.ReorderImagesRequest;
 import com.example.webApplication.Service.ImageStorageService;
 
-/** Product image upload and ordering, restricted to ADMIN and STAFF. */
+/** Product image listing (ADMIN/STAFF) and write operations (ADMIN only). */
 @RestController
 @RequestMapping("/api/products/{productId}/images")
-@PreAuthorize("hasAnyRole('ADMIN','STAFF')")
 public class ProductImageController {
 
     private final ImageStorageService imageStorageService;
@@ -36,11 +35,13 @@ public class ProductImageController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN','STAFF')")
     public ResponseEntity<List<ProductImageResponse>> list(@PathVariable long productId) {
         return ResponseEntity.ok(imageStorageService.list(productId));
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ProductImageResponse> upload(
             @PathVariable long productId,
             @RequestPart("file") MultipartFile file,
@@ -53,6 +54,7 @@ public class ProductImageController {
     }
 
     @DeleteMapping("/{imageId}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> delete(
             @PathVariable long productId,
             @PathVariable long imageId) {
@@ -61,6 +63,7 @@ public class ProductImageController {
     }
 
     @PatchMapping("/{imageId}/primary")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ProductImageResponse> setPrimary(
             @PathVariable long productId,
             @PathVariable long imageId) {
@@ -68,6 +71,7 @@ public class ProductImageController {
     }
 
     @PutMapping("/order")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<List<ProductImageResponse>> reorder(
             @PathVariable long productId,
             @RequestBody(required = false) ReorderImagesRequest request) {
