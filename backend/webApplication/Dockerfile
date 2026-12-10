@@ -5,6 +5,7 @@ COPY mvnw pom.xml ./
 COPY .mvn ./.mvn
 RUN chmod +x mvnw && ./mvnw -q -B dependency:go-offline
 COPY src ./src
+COPY demo ./demo
 RUN ./mvnw -q -DskipTests package
 
 # Stage 2: Minimal JRE runtime

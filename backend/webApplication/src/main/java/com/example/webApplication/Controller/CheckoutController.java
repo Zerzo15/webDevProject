@@ -26,6 +26,6 @@ public class CheckoutController {
     public CheckoutPreviewResponse preview(Authentication authentication,
                                            @RequestBody(required = false) CheckoutPreviewRequest request) {
         return checkoutService.preview(authentication.getName(),
-            request == null ? null : request.voucherCode());
+            request == null ? null : request.voucherId());
     }
 }

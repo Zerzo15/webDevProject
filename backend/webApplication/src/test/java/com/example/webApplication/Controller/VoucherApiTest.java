@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 import org.junit.jupiter.api.AfterEach;
@@ -49,8 +50,9 @@ import com.example.webApplication.Repository.UserRepo;
 class VoucherApiTest {
 
     private static final String BASE = "/api/admin/vouchers";
-    private static final String START = "2030-01-01T00:00:00Z";
-    private static final String END = "2030-12-31T00:00:00Z";
+    // Voucher chi co hieu luc toi da 2 thang ke tu luc tao, nen ngay phai tinh tu bay gio
+    private static final String START = Instant.now().plus(1, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS).toString();
+    private static final String END = Instant.now().plus(30, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS).toString();
 
     @Autowired private MockMvc mvc;
     @Autowired private JdbcTemplate jdbc;
@@ -130,10 +132,13 @@ class VoucherApiTest {
     }
 
     @Test
-    void duplicateCodeIsConflict() throws Exception {
+    void duplicateCodeIsAllowedAndEachVoucherHasItsOwnId() throws Exception {
         create(prefix + "A", "PERCENT", "10").andExpect(status().isCreated());
 
-        create(prefix + "A", "FIXED_AMOUNT", "5000").andExpect(status().isConflict());
+        create(prefix + "A", "FIXED_AMOUNT", "5000").andExpect(status().isCreated());
+
+        assertEquals(2, jdbc.queryForObject(
+            "select count(distinct id) from vouchers where code = ?", Integer.class, prefix + "A"));
     }
 
     @ParameterizedTest
@@ -166,8 +171,8 @@ class VoucherApiTest {
             case "VALUE_TOO_LARGE" -> body(code, "FIXED_AMOUNT", "10000000000", null, "0", START, END, 10);
             case "MAX_DISCOUNT_TOO_LARGE" -> body(code, "PERCENT", "10", "10000000000", "0", START, END, 10);
             case "MIN_ORDER_TOO_LARGE" -> body(code, "PERCENT", "10", null, "10000000000", START, END, 10);
-            case "END_DATE_TOO_FAR" -> body(code, "PERCENT", "10", null, "0", START, "+20000-01-01T00:00:00Z", 10);
-            case "START_DATE_TOO_OLD" -> body(code, "PERCENT", "10", null, "0", "1999-12-31T00:00:00Z", END, 10);
+            case "END_DATE_TOO_FAR" -> body(code, "PERCENT", "10", null, "0", START, Instant.now().plus(70, ChronoUnit.DAYS).toString(), 10);
+            case "START_DATE_TOO_OLD" -> body(code, "PERCENT", "10", null, "0", Instant.now().minus(1, ChronoUnit.DAYS).toString(), END, 10);
             default -> throw new IllegalArgumentException(scenario);
         };
 
@@ -329,13 +334,13 @@ class VoucherApiTest {
     }
 
     @Test
-    void updateToExistingCodeIsConflict() throws Exception {
+    void updateToExistingCodeIsAllowed() throws Exception {
         insert(prefix + "A", "PERCENT", "10", null, "0", "2030-01-01", "2030-12-31", 10, 0, true);
         long id = insert(prefix + "B", "PERCENT", "10", null, "0", "2030-01-01", "2030-12-31", 10, 0, true);
 
         admin(put(BASE + "/" + id).contentType(MediaType.APPLICATION_JSON)
                 .content(body(prefix + "A", "PERCENT", "10", null, "0", START, END, 10)))
-            .andExpect(status().isConflict());
+            .andExpect(status().isOk());
     }
 
     @Test
@@ -353,7 +358,7 @@ class VoucherApiTest {
     // ---------- xoa mem, khoi phuc, xoa han ----------
 
     @Test
-    void softDeleteMovesVoucherToTrashAndFreesItsCode() throws Exception {
+    void softDeleteMovesVoucherToTrashAndKeepsItsCode() throws Exception {
         long id = insert(prefix + "A", "PERCENT", "10", null, "0", "2030-01-01", "2030-12-31", 10, 0, true);
 
         admin(delete(BASE + "/" + id)).andExpect(status().isNoContent());
@@ -364,9 +369,9 @@ class VoucherApiTest {
             .andExpect(jsonPath("$.content[0].id").value(id));
         admin(get(BASE + "/" + id)).andExpect(status().isNotFound());
 
-        // ma cu dung lai duoc vi ban da xoa mem doi ma thanh <ma>__deleted_<id>
+        // code duoc phep trung nen xoa mem khong doi ma
         String storedCode = jdbc.queryForObject("select code from vouchers where id = ?", String.class, id);
-        assertEquals(prefix + "A__deleted_" + id, storedCode);
+        assertEquals(prefix + "A", storedCode);
         create(prefix + "A", "PERCENT", "10").andExpect(status().isCreated());
     }
 
@@ -385,12 +390,12 @@ class VoucherApiTest {
 
     @Test
     void longestCodeCanBeSoftDeletedAndRestored() throws Exception {
-        // 30 ky tu la dai nhat Admin nhap duoc; cot code rong 50 nen con cho cho __deleted_<id>
+        // 30 ky tu la dai nhat Admin nhap duoc
         String code = prefix + "X".repeat(30 - prefix.length());
         long id = insert(code, "PERCENT", "10", null, "0", "2030-01-01", "2030-12-31", 10, 0, true);
 
         admin(delete(BASE + "/" + id)).andExpect(status().isNoContent());
-        assertEquals(code + "__deleted_" + id,
+        assertEquals(code,
             jdbc.queryForObject("select code from vouchers where id = ?", String.class, id));
 
         admin(post(BASE + "/" + id + "/restore")).andExpect(status().isNoContent());
@@ -398,12 +403,14 @@ class VoucherApiTest {
     }
 
     @Test
-    void restoreFailsWhenCodeWasTakenMeanwhile() throws Exception {
+    void restoreSucceedsEvenWhenCodeWasReusedMeanwhile() throws Exception {
         long id = insert(prefix + "A", "PERCENT", "10", null, "0", "2030-01-01", "2030-12-31", 10, 0, true);
         admin(delete(BASE + "/" + id)).andExpect(status().isNoContent());
         create(prefix + "A", "PERCENT", "10").andExpect(status().isCreated());
 
-        admin(post(BASE + "/" + id + "/restore")).andExpect(status().isConflict());
+        admin(post(BASE + "/" + id + "/restore")).andExpect(status().isNoContent());
+        assertEquals(2, jdbc.queryForObject(
+            "select count(*) from vouchers where code = ? and deleted_at is null", Integer.class, prefix + "A"));
     }
 
     @Test

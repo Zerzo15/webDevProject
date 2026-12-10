@@ -88,11 +88,8 @@ public class OrderViewService {
             .map(h -> new OrderResponse.Step(h.getFromStatus(), h.getToStatus(), h.getChangedAt(), h.getReason(),
                 withActors ? h.getChangedBy() : null))
             .toList();
-        // Voucher da xoa mem co ma dang <ma>__deleted_<id>
         String voucherCode = orderRepo.findVoucherCode(order.getId())
-            .map(code -> code.split("__deleted_")[0])
             .orElse(null);
-
         return new OrderResponse(order.getId(), order.getStatus(), order.getCreatedAt(),
             order.getRecipientName(), order.getRecipientPhone(), order.getShippingAddressText(), order.getNote(),
             order.getPaymentMethod(), order.getTrackingCode(), lines, subtotal, order.getShippingFee(),

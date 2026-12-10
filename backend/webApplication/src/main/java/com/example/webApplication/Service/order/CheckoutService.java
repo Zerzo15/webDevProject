@@ -30,13 +30,13 @@ public class CheckoutService {
     }
 
     @Transactional(readOnly = true)
-    public CheckoutPreviewResponse preview(String email, String voucherCode) {
-        Quote quote = quote(email, voucherCode);
+    public CheckoutPreviewResponse preview(String email, Long voucherId) {
+        Quote quote = quote(email, voucherId);
         return CheckoutPreviewResponse.from(quote.items(), quote.pricing());
     }
 
     /** Bao gia tu gio hien tai. Xem truoc va dat hang dung chung de hai noi ra cung mot so. */
-    Quote quote(String email, String voucherCode) {
+    Quote quote(String email, Long voucherId) {
         CartResponse cart = cartService.getCart(email);
         if (cart.items().isEmpty()) {
             throw new InvalidCartRequestException("Cart is empty");
@@ -44,7 +44,7 @@ public class CheckoutService {
         cart.items().forEach(CheckoutService::requireBuyable);
 
         OrderPricing pricing = pricingService.price(
-            userService.getByEmail(email).getId(), cart.subtotal(), voucherCode);
+            userService.getByEmail(email).getId(), cart.subtotal(), voucherId);
         return new Quote(cart.items(), pricing);
     }
 

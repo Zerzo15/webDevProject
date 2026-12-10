@@ -29,6 +29,7 @@ export type CheckoutPreview = {
   }[];
   subtotal: number;
   shippingFee: number;
+  voucherId: number | null;
   voucherCode: string | null;
   discountAmount: number;
   shippingDiscount: number;
@@ -44,8 +45,8 @@ export const getMyVouchers = async () =>
 export const claimVoucher = async (id: number) =>
   (await axiosClient.post<VoucherCardData>(`/vouchers/${id}/claim`)).data;
 
-export const previewCheckout = async (voucherCode: string | null) =>
-  (await axiosClient.post<CheckoutPreview>('/checkout/preview', { voucherCode })).data;
+export const previewCheckout = async (voucherId: number | null) =>
+  (await axiosClient.post<CheckoutPreview>('/checkout/preview', { voucherId })).data;
 
 /** Câu "message" server trả về; rỗng nếu lỗi không đến từ server. */
 export const serverMessage = (error: unknown): string =>
