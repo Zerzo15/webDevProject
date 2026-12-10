@@ -25,4 +25,6 @@ public interface RefreshTokenRepo extends JpaRepository<RefreshToken, Long>{
     @Modifying
     @Query("DELETE FROM RefreshToken r WHERE r.expiresAt < :now")
     int deleteByExpiresAtBefore(@Param("now") Instant now);
-} 
+
+    boolean existsByUser_IdAndRevokedFalseAndCreatedAtAfter(Long userId, Instant after);
+}

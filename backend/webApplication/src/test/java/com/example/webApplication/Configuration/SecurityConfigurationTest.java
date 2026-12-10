@@ -21,10 +21,13 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
 import javax.sql.DataSource;
+
+import jakarta.servlet.http.Cookie;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -52,6 +55,8 @@ import com.example.webApplication.Controller.UserController;
 import com.example.webApplication.Dto.AdminUserResponse;
 import com.example.webApplication.Dto.PageResponse;
 import com.example.webApplication.Dto.ProfileResponse;
+import com.example.webApplication.Dto.RefreshTokenRequest;
+import com.example.webApplication.Dto.TokenRespond;
 import com.example.webApplication.Entity.AccountStatus;
 import com.example.webApplication.Entity.UserRoleStatus;
 import com.example.webApplication.Exception.EmailNotVerifyException;
@@ -373,5 +378,41 @@ class SecurityConfigurationTest {
                 .with(user("admin@welo.vn").roles("ADMIN"))
                 .with(csrf()))
             .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void loginSetsPersistentHttpOnlyRefreshCookieWithMaxAge() throws Exception {
+        when(userService.loginUser(any())).thenReturn(new TokenRespond("access-jwt", "refresh-raw"));
+        when(refreshTokenService.getRefreshTokenTtl()).thenReturn(Duration.ofDays(7));
+
+        mockMvc.perform(post("/api/user/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"loginId\":\"customer@welo.vn\",\"password\":\"secret\"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.accessToken").value("access-jwt"))
+            .andExpect(jsonPath("$.refreshToken").doesNotExist())
+            .andExpect(header().string("Set-Cookie", containsString("refresh_token=refresh-raw")))
+            .andExpect(header().string("Set-Cookie", containsString("Max-Age=604800")))
+            .andExpect(header().string("Set-Cookie", containsString("HttpOnly")))
+            .andExpect(header().string("Set-Cookie", containsString("SameSite=Strict")))
+            .andExpect(header().string("Set-Cookie", containsString("Path=/api/user")));
+    }
+
+    @Test
+    void refreshTokenSucceedsWithoutCsrfCookieAndRotatesPersistentCookie() throws Exception {
+        when(refreshTokenService.refreshToken(new RefreshTokenRequest("old-refresh")))
+            .thenReturn(new TokenRespond("new-access-jwt", "new-refresh"));
+        when(refreshTokenService.getRefreshTokenTtl()).thenReturn(Duration.ofDays(7));
+
+        mockMvc.perform(post("/api/user/refresh-token")
+                .cookie(new Cookie("refresh_token", "old-refresh")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.accessToken").value("new-access-jwt"))
+            .andExpect(jsonPath("$.refreshToken").doesNotExist())
+            .andExpect(header().string("Set-Cookie", containsString("refresh_token=new-refresh")))
+            .andExpect(header().string("Set-Cookie", containsString("Max-Age=604800")))
+            .andExpect(header().string("Set-Cookie", containsString("HttpOnly")))
+            .andExpect(header().string("Set-Cookie", containsString("SameSite=Strict")))
+            .andExpect(header().string("Set-Cookie", containsString("Path=/api/user")));
     }
 }

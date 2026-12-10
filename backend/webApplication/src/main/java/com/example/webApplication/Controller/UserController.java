@@ -159,6 +159,7 @@ public class UserController {
             .secure(refreshCookieSecure)
             .sameSite("Strict")
             .path("/api/user")
+            .maxAge(refreshService.getRefreshTokenTtl())
             .build();
     }
 }
