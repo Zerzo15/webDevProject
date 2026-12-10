@@ -1,7 +1,6 @@
 package com.example.webApplication.Service.order;
 
 import java.math.BigDecimal;
-import java.util.Locale;
 
 import org.springframework.stereotype.Service;
 
@@ -34,14 +33,14 @@ public class OrderPricingService {
         this.shippingFeePolicy = shippingFeePolicy;
     }
 
-    /** voucherCode co the null hoac rong. Khach chi dung duoc voucher da nhan va chua dung. */
-    public OrderPricing price(long userId, BigDecimal subtotal, String voucherCode) {
+    /** voucherId co the null. Khach chi dung duoc voucher da nhan va chua dung. */
+    public OrderPricing price(long userId, BigDecimal subtotal, Long voucherId) {
         BigDecimal shippingFee = shippingFeePolicy.feeFor(subtotal);
-        if (voucherCode == null || voucherCode.isBlank()) {
+        if (voucherId == null) {
             return new OrderPricing(subtotal, shippingFee, null, BigDecimal.ZERO, BigDecimal.ZERO);
         }
 
-        Voucher voucher = voucherRepo.findByCode(voucherCode.trim().toUpperCase(Locale.ROOT))
+        Voucher voucher = voucherRepo.findById(voucherId)
             .orElseThrow(() -> new ResourceNotFoundException("Voucher not found"));
         if (!userVoucherRepo.existsByUserIdAndVoucherIdAndUsedAtIsNull(userId, voucher.getId())) {
             throw new VoucherNotApplicableException(Reason.VOUCHER_NOT_CLAIMED);

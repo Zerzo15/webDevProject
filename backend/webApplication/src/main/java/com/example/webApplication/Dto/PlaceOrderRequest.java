@@ -11,7 +11,7 @@ public record PlaceOrderRequest(
     String phone,
     String address,
     String note,
-    String voucherCode,
+    Long voucherId,
     BigDecimal expectedTotal
 ) {
 }
