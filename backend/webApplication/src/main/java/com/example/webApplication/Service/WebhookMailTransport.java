@@ -88,7 +88,7 @@ public class WebhookMailTransport implements MailTransport {
 
             if (response.body() != null && !response.body().isBlank()) {
                 JsonNode json = objectMapper.readTree(response.body());
-                String status = json.path("status").asText("");
+                String status = json.path("status").asString("");
                 if (!"ok".equalsIgnoreCase(status) && !"success".equalsIgnoreCase(status)) {
                     throw new EmailDeliveryException(
                         "Mail webhook rejected delivery: " + response.body()
