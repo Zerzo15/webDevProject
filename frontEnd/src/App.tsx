@@ -14,6 +14,11 @@ import { NotFoundPage } from './pages/NotFoundPage';
 import { VouchersPage } from './pages/VouchersPage';
 import { CheckoutPage } from './pages/CheckoutPage';
 import { CartPage } from './pages/CartPage';
+import { MyOrdersPage } from './pages/MyOrdersPage';
+import { OrderDetailPage } from './pages/OrderDetailPage';
+import { AdminOrdersPage } from './pages/admin/AdminOrdersPage';
+import { AdminOrderDetailPage } from './pages/admin/AdminOrderDetailPage';
+import { InventoryPage } from './pages/admin/InventoryPage';
 import { CategoriesPage } from './pages/admin/CategoriesPage';
 import { ProductsPage } from './pages/admin/ProductsPage';
 import { ProfilePage } from './pages/ProfilePage';
@@ -80,13 +85,20 @@ export default function App() {
                   <Route path="/cart" element={<CartPage />} />
                   <Route path="/vouchers" element={<VouchersPage />} />
                   <Route path="/checkout" element={<CheckoutPage />} />
+                  <Route path="/orders" element={<MyOrdersPage />} />
+                  <Route path="/orders/:id" element={<OrderDetailPage />} />
                 </Route>
                 <Route path="/profile" element={<ProfilePage />} />
                 <Route element={<RequireAuth allowedRoles={['ADMIN', 'STAFF']} />}>
                   <Route path="/admin" element={<AdminLayout />}>
-                    <Route path="categories" element={<CategoriesPage />} />
-                    <Route path="products" element={<ProductsPage />} />
-                    <Route path="users" element={<AdminUsersPage />} />
+                    <Route path="orders" element={<AdminOrdersPage />} />
+                    <Route path="orders/:id" element={<AdminOrderDetailPage />} />
+                    <Route path="inventory" element={<InventoryPage />} />
+                    <Route element={<RequireAuth allowedRoles={['ADMIN']} />}>
+                      <Route path="categories" element={<CategoriesPage />} />
+                      <Route path="products" element={<ProductsPage />} />
+                      <Route path="users" element={<AdminUsersPage />} />
+                    </Route>
                   </Route>
                 </Route>
               </Route>
