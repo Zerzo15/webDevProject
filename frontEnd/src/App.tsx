@@ -19,6 +19,7 @@ import { ProfilePage } from './pages/ProfilePage';
 import { RegisterPage } from './pages/RegisterPage';
 import { VerifyOtpPage } from './pages/VerifyOtpPage';
 import { AdminUsersPage } from './pages/AdminUsersPage';
+import { AdminVouchersPage } from './pages/admin/AdminVouchersPage';
 import { HomePage } from './pages/shop/HomePage';
 import { ProductListPage } from './pages/shop/ProductListPage';
 import { ProductDetailPage } from './pages/shop/ProductDetailPage';
@@ -86,6 +87,9 @@ export default function App() {
                     <Route path="categories" element={<CategoriesPage />} />
                     <Route path="products" element={<ProductsPage />} />
                     <Route path="users" element={<AdminUsersPage />} />
+                    <Route element={<RequireAuth allowedRoles={['ADMIN']} />}>
+                      <Route path="vouchers" element={<AdminVouchersPage />} />
+                    </Route>
                   </Route>
                 </Route>
               </Route>
