@@ -80,7 +80,7 @@ Frontend is available at `http://localhost:3000` (proxies `/api` to `backend:808
    - `SPRING_DATASOURCE_USERNAME=${{MySQL.MYSQLUSER}}`
    - `SPRING_DATASOURCE_PASSWORD=${{MySQL.MYSQLPASSWORD}}`
    - `JWT_SECRET=<base64-secret>`, `REFRESH_COOKIE_SECURE=true`
-   - `MAIL_FROM=<gmail>`, `MAIL_APP_PASSWORD=<app-password>`
+   - `APP_MAIL_PROVIDER=webhook`, `MAIL_WEBHOOK_URL=https://script.google.com/macros/s/<id>/exec`, `MAIL_WEBHOOK_SECRET=<secret>` *(Railway blocks outbound SMTP ports 25/465/587 on Trial/Hobby plans; deploy [`docs/google-apps-script-mail-relay.js`](docs/google-apps-script-mail-relay.js) as a Google Apps Script Web App)*
    - `APP_STORAGE_PROVIDER=supabase`, `SUPABASE_URL=https://<ref>.supabase.co`, `SUPABASE_SERVICE_ROLE_KEY=<service-role-key>`, `SUPABASE_STORAGE_BUCKET=product-images`
 4. **Frontend (Railway):** Create a service from GitHub with Root Directory `frontEnd`, set `BACKEND_URL=http://${{backend.RAILWAY_PRIVATE_DOMAIN}}:8080`, and generate a Public Domain.
 

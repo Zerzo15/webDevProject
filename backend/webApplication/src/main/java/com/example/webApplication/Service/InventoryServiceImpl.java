@@ -58,6 +58,17 @@ public class InventoryServiceImpl implements InventoryService {
         reload(variantId);
     }
 
+    @Override
+    public int adjust(long variantId, int delta) {
+        if (variantRepo.adjustStock(variantId, delta) == 0) {
+            requireExists(variantId);
+            throw new InsufficientStockException(variantId, -delta);
+        }
+        reload(variantId);
+        // Dong vua UPDATE con bi khoa den het giao dich, nen so doc duoc la cua chinh lan nay
+        return variantRepo.findStock(variantId);
+    }
+
     /**
      * Cau UPDATE di thang xuong database, doi tuong da tai truoc do van giu so cu.
      * Chi nap lai dung bien the nay; khong clear() vi se lam roi ca don hang cua nguoi goi.

@@ -76,9 +76,10 @@ export default function App() {
                   <Route path="/checkout" element={<CheckoutPage />} />
                 </Route>
                 <Route path="/profile" element={<ProfilePage />} />
-                <Route element={<RequireAuth allowedRoles={['ADMIN']} />}>
+                <Route element={<RequireAuth allowedRoles={['ADMIN', 'STAFF']} />}>
                   <Route path="/admin" element={<AdminLayout />}>
-                    <Route path="categories" element={<div className="font-bold">Quản trị Danh mục</div>} />
+                    <Route path="categories" element={<CategoriesPage />} />
+                    <Route path="products" element={<ProductsPage />} />
                     <Route path="users" element={<AdminUsersPage />} />
                   </Route>
                 </Route>
