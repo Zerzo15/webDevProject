@@ -82,6 +82,7 @@ export function ProductDetailPage() {
   );
 
   const soldOut = !selectedVariant || selectedVariant.stockQuantity <= 0;
+  const isCustomer = user?.role === 'CUSTOMER';
 
   const showToast = (message: string) => {
     setToast(message);
@@ -94,6 +95,7 @@ export function ProductDetailPage() {
       navigate('/login');
       return;
     }
+    if (!isCustomer) return;
     setAdding(true);
     try {
       await addToCart(selectedVariant.id, 1);
@@ -242,9 +244,19 @@ export function ProductDetailPage() {
               : `Còn ${selectedVariant.stockQuantity} sản phẩm.`}
           </p>
 
-          <Button className="w-full md:w-auto" onClick={() => void handleAddToCart()} disabled={soldOut} isLoading={adding}>
-            {user ? 'Thêm vào giỏ' : 'Đăng nhập để mua'}
-          </Button>
+          {isCustomer && (
+            <Button className="w-full md:w-auto" onClick={() => void handleAddToCart()} disabled={soldOut} isLoading={adding}>
+              Thêm vào giỏ
+            </Button>
+          )}
+          {!user && (
+            <Button className="w-full md:w-auto" variant="secondary" onClick={() => navigate('/login')}>
+              Đăng nhập để mua
+            </Button>
+          )}
+          {user && !isCustomer && (
+            <p className="text-sm text-neutral-600">Chỉ tài khoản khách hàng mới có thể mua hàng.</p>
+          )}
 
           <dl className="grid grid-cols-2 gap-2 border-t border-neutral-200 pt-3 text-sm">
             {product.brand && (
