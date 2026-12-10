@@ -1,6 +1,6 @@
 # WELO Entity-Relationship Diagram (DL-2)
 
-Generated from Flyway schema migrations (`V1__init_schema.sql` through `V6__inventory_adjustments.sql`).
+Generated from Flyway schema migrations (`V1__init_schema.sql` through `V7__voucher_code_not_unique.sql`).
 
 ```mermaid
 erDiagram
@@ -35,13 +35,14 @@ erDiagram
 ```
 
 ## Notes
-- **Migrations covered (`V1`–`V6`):**
+- **Migrations covered (`V1`–`V7`):**
   - `V1`: Core schema (`users`, `body_profile`, `categories`, `tags`, `products`, `product_variants`, `product_tags`, `carts`, `cart_items`, `orders`, `order_items`, `order_status_history`, `vouchers`, `voucher_usages`, `refresh_tokens`, `otp_codes`, `outfit_recommendation`, `return_requests`).
   - `V2`: Adds `STAFF` role to `users.role` and replaces `products.image_url` with `product_images`.
   - `V3`: Hardens `otp_codes` (`attempts`, `VARCHAR(64)`) and adds expiry indexes.
   - `V4`: Adds `vouchers.claimed_count` and `user_vouchers` (customer voucher wallet).
   - `V5`: Adds `orders.recipient_name`, `recipient_phone`, `note`, and `RETURNING` status on `orders` / `order_status_history`.
   - `V6`: Adds `inventory_adjustments` audit history for manual stock changes.
+  - `V7`: Drops the `UNIQUE` index on `vouchers.code` so vouchers are identified by `id` and campaign codes can be reused across campaigns; strips legacy `__deleted_<id>` suffixes.
 - **Schema Compliance (`TR-C1`):** 17 core tables + 3 junction tables (`product_tags`, `cart_items`, `order_items`), well above the minimum 6–8 core tables, 2 junction tables, and 50+ columns.
 - **3NF & Intentional Denormalization (`FR-4.5`):** `order_items.unit_price`, `orders.shipping_address_text`, `orders.recipient_name`, and `orders.recipient_phone` snapshot checkout values at order placement time so historical orders remain immutable when catalog prices or user profiles change.
 - **Soft delete & Auditing:** Core entities include `created_at`, `created_by`, `updated_at`, `updated_by`, `deleted_at`, `deleted_by`.

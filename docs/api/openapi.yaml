@@ -1781,7 +1781,7 @@ components:
     CheckoutPreviewRequest:
       type: object
       properties:
-        voucherCode: { type: string, nullable: true }
+        voucherId: { type: integer, format: int64, nullable: true }
 
     CheckoutPreviewResponse:
       type: object
@@ -1800,6 +1800,7 @@ components:
               lineTotal: { type: number }
         subtotal: { type: number }
         shippingFee: { type: number }
+        voucherId: { type: integer, format: int64, nullable: true }
         voucherCode: { type: string, nullable: true }
         discountAmount: { type: number }
         shippingDiscount: { type: number }
@@ -1821,6 +1822,7 @@ components:
 
     VoucherRequest:
       type: object
+      description: Vouchers are identified by id (codes may repeat across campaigns). startDate must not be more than 5 minutes in the past and endDate must be within 2 months of creation.
       required: [code, type, discountValue, startDate, endDate]
       properties:
         code: { type: string }
@@ -1863,7 +1865,7 @@ components:
         phone: { type: string }
         address: { type: string }
         note: { type: string, nullable: true }
-        voucherCode: { type: string, nullable: true }
+        voucherId: { type: integer, format: int64, nullable: true }
         expectedTotal: { type: number, nullable: true }
 
     OrderResponse:

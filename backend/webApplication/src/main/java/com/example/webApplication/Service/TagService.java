@@ -54,9 +54,10 @@ public class TagService {
                 java.util.Map.of("name", "Tag name must be at most 100 characters"));
         }
 
-        String slug = request.slug() == null || request.slug().isBlank()
+        String rawSlug = request == null ? null : request.slug();
+        String slug = rawSlug == null || rawSlug.isBlank()
             ? CategoryService.slugify(name)
-            : request.slug().trim().toLowerCase(Locale.ROOT);
+            : rawSlug.trim().toLowerCase(Locale.ROOT);
         if (slug == null) {
             throw new InvalidCatalogRequestException(
                 "Tag slug is required",

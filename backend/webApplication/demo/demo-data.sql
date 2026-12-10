@@ -250,16 +250,16 @@ INSERT INTO inventory_adjustments (product_variant_id, delta, quantity_after, re
 -- ---------------------------------------------------------------- 6. Voucher va vi voucher cua khach (6 vouchers)
 INSERT INTO vouchers (code, type, discount_value, max_discount_amount, min_order_amount,
                       start_date, end_date, is_active, usage_limit, used_count, claimed_count, created_at, created_by) VALUES
-  ('DEMO10',    'PERCENT',      10,    50000,  200000, NOW(6) - INTERVAL 30 DAY, NOW(6) + INTERVAL 90 DAY, b'1', 100, 1, 1, NOW(6), 'demo'),
-  ('DEMO50K',   'FIXED_AMOUNT', 50000, NULL,   300000, NOW(6) - INTERVAL 30 DAY, NOW(6) + INTERVAL 90 DAY, b'1', 100, 0, 1, NOW(6), 'demo'),
-  ('DEMOSHIP',  'FREESHIP',     30000, NULL,        0, NOW(6) - INTERVAL 30 DAY, NOW(6) + INTERVAL 90 DAY, b'1', 100, 0, 0, NOW(6), 'demo'),
-  ('DEMO20',    'PERCENT',      20,    80000,  500000, NOW(6) - INTERVAL 15 DAY, NOW(6) + INTERVAL 90 DAY, b'1', 200, 1, 1, NOW(6), 'demo'),
-  ('DEMO100K',  'FIXED_AMOUNT', 100000,NULL,   800000, NOW(6) - INTERVAL 15 DAY, NOW(6) + INTERVAL 90 DAY, b'1',  50, 0, 0, NOW(6), 'demo'),
-  ('DEMOVIP',   'PERCENT',      15,   120000, 1000000, NOW(6) - INTERVAL 10 DAY, NOW(6) + INTERVAL 90 DAY, b'1',  30, 0, 0, NOW(6), 'demo');
+  ('DEMO10',    'PERCENT',      10,    50000,  200000, NOW(6) - INTERVAL 30 DAY, NOW(6) + INTERVAL 60 DAY, b'1', 100, 1, 1, NOW(6), 'demo'),
+  ('DEMO50K',   'FIXED_AMOUNT', 50000, NULL,   300000, NOW(6) - INTERVAL 30 DAY, NOW(6) + INTERVAL 60 DAY, b'1', 100, 0, 1, NOW(6), 'demo'),
+  ('DEMOSHIP',  'FREESHIP',     30000, NULL,        0, NOW(6) - INTERVAL 30 DAY, NOW(6) + INTERVAL 60 DAY, b'1', 100, 0, 0, NOW(6), 'demo'),
+  ('DEMO20',    'PERCENT',      20,    80000,  500000, NOW(6) - INTERVAL 15 DAY, NOW(6) + INTERVAL 60 DAY, b'1', 200, 1, 1, NOW(6), 'demo'),
+  ('DEMO100K',  'FIXED_AMOUNT', 100000,NULL,   800000, NOW(6) - INTERVAL 15 DAY, NOW(6) + INTERVAL 60 DAY, b'1',  50, 0, 0, NOW(6), 'demo'),
+  ('DEMOVIP',   'PERCENT',      15,   120000, 1000000, NOW(6) - INTERVAL 10 DAY, NOW(6) + INTERVAL 60 DAY, b'1',  30, 0, 0, NOW(6), 'demo');
 
-SET @vc10  := (SELECT id FROM vouchers WHERE code = 'DEMO10');
-SET @vc50  := (SELECT id FROM vouchers WHERE code = 'DEMO50K');
-SET @vc20  := (SELECT id FROM vouchers WHERE code = 'DEMO20');
+SET @vc10  := (SELECT id FROM vouchers WHERE code = 'DEMO10' ORDER BY id DESC LIMIT 1);
+SET @vc50  := (SELECT id FROM vouchers WHERE code = 'DEMO50K' ORDER BY id DESC LIMIT 1);
+SET @vc20  := (SELECT id FROM vouchers WHERE code = 'DEMO20' ORDER BY id DESC LIMIT 1);
 
 -- Phieu DEMO10 va DEMO20 da dung; phieu DEMO50K con nguyen trong vi
 INSERT INTO user_vouchers (user_id, voucher_id, claimed_at, used_at) VALUES

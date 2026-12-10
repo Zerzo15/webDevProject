@@ -1528,7 +1528,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"voucherCode\": \"DEMO10\"\n}",
+              "raw": "{\n  \"voucherId\": 1\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1797,7 +1797,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"recipientName\": \"Nguyễn Văn An\",\n  \"phone\": \"0901234567\",\n  \"address\": \"12 Lê Lợi, Quận 1, TP.HCM\",\n  \"note\": \"Giao giờ hành chính\",\n  \"voucherCode\": \"DEMO10\",\n  \"expectedTotal\": null\n}",
+              "raw": "{\n  \"recipientName\": \"Nguyễn Văn An\",\n  \"phone\": \"0901234567\",\n  \"address\": \"12 Lê Lợi, Quận 1, TP.HCM\",\n  \"note\": \"Giao giờ hành chính\",\n  \"voucherId\": 1,\n  \"expectedTotal\": null\n}",
               "options": {
                 "raw": {
                   "language": "json"
