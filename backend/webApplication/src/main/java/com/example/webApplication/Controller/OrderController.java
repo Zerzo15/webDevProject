@@ -24,11 +24,13 @@ import com.example.webApplication.Dto.OrderSummaryResponse;
 import com.example.webApplication.Dto.PageResponse;
 import com.example.webApplication.Dto.PaymentInfoResponse;
 import com.example.webApplication.Dto.PlaceOrderRequest;
+import com.example.webApplication.Dto.SepayCheckoutResponse;
 import com.example.webApplication.Entity.OrderStatus;
 import com.example.webApplication.Service.order.CancelReason;
 import com.example.webApplication.Service.order.OrderCancellationService;
 import com.example.webApplication.Service.order.OrderPlacementService;
 import com.example.webApplication.Service.order.OrderPaymentService;
+import com.example.webApplication.Service.order.SepayCheckoutService;
 import com.example.webApplication.Service.order.OrderProgressService;
 import com.example.webApplication.Service.order.OrderViewService;
 import com.example.webApplication.Utility.PaginationUtils;
@@ -46,15 +48,17 @@ public class OrderController {
     private final OrderCancellationService cancellationService;
     private final OrderProgressService progressService;
     private final OrderPaymentService paymentService;
+    private final SepayCheckoutService sepayCheckoutService;
 
     public OrderController(OrderPlacementService placementService, OrderViewService viewService,
                            OrderCancellationService cancellationService, OrderProgressService progressService,
-                           OrderPaymentService paymentService) {
+                           OrderPaymentService paymentService, SepayCheckoutService sepayCheckoutService) {
         this.placementService = placementService;
         this.viewService = viewService;
         this.cancellationService = cancellationService;
         this.progressService = progressService;
         this.paymentService = paymentService;
+        this.sepayCheckoutService = sepayCheckoutService;
     }
 
     /** 201 khi tao don moi; 200 khi gui lai cung Idempotency-Key. */
@@ -102,6 +106,12 @@ public class OrderController {
     @GetMapping("/{id}/payment")
     public PaymentInfoResponse payment(Authentication authentication, @PathVariable long id) {
         return paymentService.info(authentication.getName(), id);
+    }
+
+    /** Form da ky de chuyen khach sang trang thanh toan SePay. */
+    @PostMapping("/{id}/sepay-checkout")
+    public SepayCheckoutResponse sepayCheckout(Authentication authentication, @PathVariable long id) {
+        return sepayCheckoutService.checkout(authentication.getName(), id);
     }
 
     @PostMapping("/{id}/cancel")
