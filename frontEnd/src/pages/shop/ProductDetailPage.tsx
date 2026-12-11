@@ -121,7 +121,7 @@ export function ProductDetailPage() {
   if (loading) {
     return (
       <div className="mx-auto grid max-w-7xl gap-6 px-4 py-8 md:grid-cols-2">
-        <Skeleton className="aspect-square w-full rounded-none" />
+        <Skeleton className="aspect-[3/4] w-full rounded-none" />
         <div className="space-y-3">
           <Skeleton className="h-6 w-2/3" />
           <Skeleton className="h-5 w-1/3" />
@@ -158,7 +158,7 @@ export function ProductDetailPage() {
 
       <div className="grid gap-8 md:grid-cols-2">
         <div>
-          <div className="aspect-square overflow-hidden border border-neutral-200 bg-neutral-100">
+          <div className="aspect-[3/4] overflow-hidden border border-neutral-200 bg-neutral-100">
             {activeImage ? (
               <img src={activeImage} alt={product.name} className="h-full w-full object-cover" />
             ) : (
@@ -175,7 +175,7 @@ export function ProductDetailPage() {
                   type="button"
                   onClick={() => setActiveImage(image.imageUrl)}
                   aria-label={image.originalFilename}
-                  className={`h-20 w-16 shrink-0 overflow-hidden border ${
+                  className={`aspect-[3/4] w-16 shrink-0 overflow-hidden border ${
                     activeImage === image.imageUrl ? 'border-neutral-900' : 'border-neutral-200'
                   }`}
                 >
