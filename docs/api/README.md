@@ -16,6 +16,8 @@
 
 For the deployed site, copy the environment and set `baseUrl` to the public URL.
 
+`voucherId` is the id of a voucher in the customer's wallet, not the voucher code. Checkout Preview and Place Order use it. Set it to a voucher the customer has claimed, or set it to `null` to order without a voucher.
+
 ## Role examples
 
 Folder **14. Role checks (expected 401/403)** holds one request per guard. Login as the named role first, then send the request. Each request has a test that asserts the status. Results against the local API on 2026-12-11:

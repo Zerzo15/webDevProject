@@ -1135,7 +1135,7 @@
       "name": "07. Product Images",
       "item": [
         {
-          "name": "List Product Images (ADMIN/STAFF)",
+          "name": "List Product Images (public)",
           "request": {
             "method": "GET",
             "header": [],
@@ -1143,16 +1143,6 @@
               "raw": "{{baseUrl}}/api/products/1/images",
               "host": ["{{baseUrl}}"],
               "path": ["api", "products", "1", "images"]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
-              ]
             }
           }
         },
@@ -1528,7 +1518,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"voucherCode\": \"DEMO10\"\n}",
+              "raw": "{\n  \"voucherId\": {{voucherId}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1797,7 +1787,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"recipientName\": \"Nguyễn Văn An\",\n  \"phone\": \"0901234567\",\n  \"address\": \"12 Lê Lợi, Quận 1, TP.HCM\",\n  \"note\": \"Giao giờ hành chính\",\n  \"voucherCode\": \"DEMO10\",\n  \"expectedTotal\": null\n}",
+              "raw": "{\n  \"recipientName\": \"Nguyễn Văn An\",\n  \"phone\": \"0901234567\",\n  \"address\": \"12 Lê Lợi, Quận 1, TP.HCM\",\n  \"note\": \"Giao giờ hành chính\",\n  \"voucherId\": {{voucherId}},\n  \"expectedTotal\": null\n}",
               "options": {
                 "raw": {
                   "language": "json"

@@ -722,10 +722,9 @@ paths:
   /api/products/{productId}/images:
     get:
       tags: [Product Images]
-      summary: List product images (ADMIN/STAFF)
+      summary: List product images (public)
       operationId: listProductImages
-      security:
-        - bearerAuth: []
+      security: []
       parameters:
         - $ref: "#/components/parameters/ProductId"
       responses:
@@ -737,7 +736,7 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/ProductImageResponse"
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
     post:
       tags: [Product Images]
       summary: Upload product image (ADMIN only; max 2 MB JPEG/PNG/WebP)
@@ -1528,34 +1527,6 @@ tags:
         '404':
           $ref: '#/components/responses/NotFound'
 
-  /api/products/{id}/images:
-    get:
-      tags: [Storefront]
-      summary: List a product's images
-      operationId: listProductImages
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema: { type: integer, format: int64, minimum: 1 }
-      responses:
-        '200':
-          description: Images ordered by display order.
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  type: object
-                  properties:
-                    id: { type: integer }
-                    imageUrl: { type: string }
-                    originalFilename: { type: string }
-                    contentType: { type: string }
-                    sizeBytes: { type: integer }
-                    primary: { type: boolean }
-                    displayOrder: { type: integer }
-
   /api/categories:
     get:
       tags: [Storefront]
@@ -2031,7 +2002,7 @@ components:
     CheckoutPreviewRequest:
       type: object
       properties:
-        voucherCode: { type: string, nullable: true }
+        voucherId: { type: integer, format: int64, nullable: true }
 
     CheckoutPreviewResponse:
       type: object
@@ -2113,7 +2084,7 @@ components:
         phone: { type: string }
         address: { type: string }
         note: { type: string, nullable: true }
-        voucherCode: { type: string, nullable: true }
+        voucherId: { type: integer, format: int64, nullable: true }
         expectedTotal: { type: number, nullable: true }
 
     OrderResponse:
