@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 
 import { getApiErrorMessage } from '../api/errorUtils';
 import {
@@ -26,6 +26,8 @@ const MAX_NOTE = 200;
 export function OrderDetailPage() {
   const { id } = useParams();
   const orderId = Number(id);
+  const [searchParams] = useSearchParams();
+  const paymentResult = searchParams.get('payment'); // success | error | cancel, do SePay chuyển về
   const [order, setOrder] = useState<OrderDetail | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -148,6 +150,17 @@ export function OrderDetailPage() {
       </div>
 
       <OrderProgress status={order.status} />
+
+      {paymentResult === 'success' && (
+        <p role="status" className="border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900">
+          Đã nhận kết quả từ SePay. Hệ thống đang xác nhận thanh toán, trạng thái sẽ tự cập nhật bên dưới.
+        </p>
+      )}
+      {(paymentResult === 'error' || paymentResult === 'cancel') && (
+        <p role="alert" className="border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          {paymentResult === 'cancel' ? 'Bạn đã hủy thanh toán.' : 'Thanh toán không thành công.'} Bạn có thể thử lại bên dưới.
+        </p>
+      )}
 
       {order.paymentMethod === 'BANK_TRANSFER' && order.status !== 'CANCELLED' && order.status !== 'RETURNING' && (
         <section className="space-y-3">

@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 
-import { getPaymentInfo, type PaymentInfo } from '../../api/orderApi';
+import { createSepayCheckout, getPaymentInfo, submitSepayCheckout, type PaymentInfo } from '../../api/orderApi';
 import { getApiErrorMessage } from '../../api/errorUtils';
+import { Button } from '../ui/Button';
 import { Spinner } from '../ui/Feedback';
 import { money } from '../voucher/voucherText';
 
@@ -16,7 +17,20 @@ const POLL_MS = 4000;
 export function BankTransferPanel({ orderId, onPaid }: { orderId: number; onPaid?: () => void }) {
   const [info, setInfo] = useState<PaymentInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [redirecting, setRedirecting] = useState(false);
+  const [payError, setPayError] = useState<string | null>(null);
   const paidReported = useRef(false);
+
+  const payOnline = async () => {
+    setRedirecting(true);
+    setPayError(null);
+    try {
+      submitSepayCheckout(await createSepayCheckout(orderId));
+    } catch (cause) {
+      setPayError(getApiErrorMessage(cause, 'Không mở được trang thanh toán SePay.'));
+      setRedirecting(false);
+    }
+  };
 
   const paid = info?.paymentStatus === 'PAID';
 
@@ -69,6 +83,11 @@ export function BankTransferPanel({ orderId, onPaid }: { orderId: number; onPaid
 
   return (
     <div className="space-y-4 rounded-xl border border-neutral-200 p-4 sm:p-6">
+      <div className="space-y-2 text-center">
+        <Button onClick={() => void payOnline()} isLoading={redirecting}>Thanh toán qua SePay</Button>
+        {payError && <p role="alert" className="text-xs text-red-600">{payError}</p>}
+        <p className="text-xs text-neutral-500">Hoặc quét mã QR bên dưới để chuyển khoản.</p>
+      </div>
       <p className="text-center text-sm text-neutral-600">
         Mở app ngân hàng và quét mã để chuyển đúng số tiền. Số tiền và nội dung được điền sẵn.
       </p>

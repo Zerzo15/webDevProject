@@ -31,13 +31,20 @@ public class SepayIpnService {
         this.payments = payments;
     }
 
-    /** SePay gui header "X-Secret-Key"; chua cau hinh khoa IPN thi tu choi het. */
+    /**
+     * SePay gui header "X-Secret-Key". Chap nhan khoa IPN rieng hoac Secret Key cua cong
+     * (SePay co the gui mot trong hai); chua cau hinh khoa nao thi tu choi het.
+     */
     public boolean authorized(String secretHeader) {
-        if (config.ipnSecret().isEmpty() || secretHeader == null) {
+        if (secretHeader == null) {
             return false;
         }
-        return MessageDigest.isEqual(secretHeader.trim().getBytes(StandardCharsets.UTF_8),
-            config.ipnSecret().getBytes(StandardCharsets.UTF_8));
+        byte[] given = secretHeader.trim().getBytes(StandardCharsets.UTF_8);
+        return matches(given, config.ipnSecret()) | matches(given, config.secretKey());
+    }
+
+    private static boolean matches(byte[] given, String expected) {
+        return !expected.isEmpty() && MessageDigest.isEqual(given, expected.getBytes(StandardCharsets.UTF_8));
     }
 
     /** Tra ve true khi thong bao lam don chuyen sang da thanh toan. */
