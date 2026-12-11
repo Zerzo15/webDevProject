@@ -81,6 +81,7 @@ export default function App() {
               <Route path="/products" element={<ProductListPage />} />
               <Route path="/products/:id" element={<ProductDetailPage />} />
               <Route path="/showcase" element={<ComponentShowcase />} />
+              <Route path="*" element={<NotFoundPage />} />
               <Route element={<RequireAuth />}>
                 <Route element={<RequireAuth allowedRoles={['CUSTOMER']} />}>
                   <Route path="/cart" element={<CartPage />} />
@@ -105,7 +106,6 @@ export default function App() {
                 </Route>
               </Route>
             </Route>
-            <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </AuthProvider>
       </BrowserRouter>

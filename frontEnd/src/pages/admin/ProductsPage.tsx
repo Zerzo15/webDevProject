@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 
@@ -64,6 +64,9 @@ const EMPTY_FILTERS: FilterValues = {
 
 type ConfirmState = { product: Product; mode: 'delete' | 'purge' | 'restore' };
 
+/** Backend cũng chặn 2 MB; kiểm tra trước để báo lỗi ngay tại ô chọn ảnh. */
+const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+
 const priceFormatter = new Intl.NumberFormat('vi-VN', {
   style: 'currency',
   currency: 'VND',
@@ -107,6 +110,8 @@ export function ProductsPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [images, setImages] = useState<ProductImage[]>([]);
   const [imageBusy, setImageBusy] = useState(false);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [confirmLoading, setConfirmLoading] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -213,6 +218,7 @@ export function ProductsPage() {
   const openCreate = useCallback(() => {
     setEditing(null);
     setFormError(null);
+    setImageError(null);
     setImages([]);
     reset(freshProductForm());
     setFormOpen(true);
@@ -222,6 +228,7 @@ export function ProductsPage() {
     (product: Product) => {
       setEditing(product);
       setFormError(null);
+      setImageError(null);
       setImages([]);
       reset(toProductFormValues(product));
       setFormOpen(true);
@@ -264,15 +271,19 @@ export function ProductsPage() {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file || !editing) return;
+    setImageError(null);
+    if (file.size > MAX_IMAGE_BYTES) {
+      setImageError('Ảnh lớn hơn 2 MB. Chọn ảnh nhỏ hơn.');
+      return;
+    }
     setImageBusy(true);
-    setFormError(null);
     try {
       await uploadProductImage(editing.id, file);
       await refreshImages(editing.id);
       setReloadToken((token) => token + 1);
       showToast('Đã tải ảnh lên');
     } catch (error) {
-      setFormError(readApiError(error).message);
+      setImageError(readApiError(error).message);
     } finally {
       setImageBusy(false);
     }
@@ -764,15 +775,30 @@ export function ProductsPage() {
               <fieldset className="border border-neutral-200 p-3">
                 <legend className="px-1 text-sm font-semibold">Ảnh sản phẩm</legend>
                 <input
+                  ref={fileInputRef}
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
                   onChange={handleUpload}
                   disabled={imageBusy}
-                  className="block w-full text-sm"
+                  className="hidden"
                 />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={imageBusy}
+                  isLoading={imageBusy}
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  Chọn ảnh
+                </Button>
                 <p className="mt-1 text-xs text-neutral-500">
                   JPEG, PNG hoặc WebP, tối đa 2 MB. Ảnh đầu tiên tự động là ảnh chính.
                 </p>
+                {imageError && (
+                  <p role="alert" className="mt-2 border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                    {imageError}
+                  </p>
+                )}
                 <div className="mt-3 flex flex-wrap gap-3">
                   {images.length === 0 && <p className="text-sm text-neutral-500">Chưa có ảnh.</p>}
                   {images.map((image) => (

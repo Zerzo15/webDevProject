@@ -1,6 +1,8 @@
 # Kế hoạch MVP 2 tuần: task từng ngày, từng người
 
-Nguồn: [`proposal.md`](../proposal.md) v0.3, [`rule.md`](../rule.md). Thay thế [`backlog.md`](backlog.md) cho 2 tuần đầu.
+Nguồn kế hoạch ban đầu: [`proposal.md`](proposal.md) v0.3 và [`rule.md`](rule.md); trạng thái hiện hành đối chiếu với proposal v0.5. Kế hoạch dưới đây được cập nhật theo kiến trúc Railway + Supabase; không dùng các bước GCP/Cloud Run cũ.
+
+**Trạng thái hiện tại:** Railway frontend/backend/MySQL và Supabase Storage là kiến trúc as-built. Backend dọn OTP và refresh token hết hạn bằng `@Scheduled` (mặc định 03:00 UTC); chưa có cleanup giỏ bỏ quên/ảnh mồ côi hoặc email đổi trạng thái đơn. Các ô nghiệm thu bên dưới phải được đánh dấu sau khi có bằng chứng; không xem nội dung kế hoạch là bằng chứng tự thân. `/api/v1` vẫn là yêu cầu chưa được đáp ứng bởi các route `/api/...` hiện tại.
 
 **Quy ước:** Ngày 1 là thứ Hai tuần 1; ngày 6 là thứ Hai tuần 2; ngày 10 là thứ Sáu tuần 2. Task có mã `D1-n`, `D2-n`, `D3-n` (Dev, ngày n) và `ALL-n`. Mã trong ngoặc như `(FR-2.5)` là yêu cầu của `rule.md` mà task đáp ứng.
 
@@ -102,7 +104,7 @@ Nguồn: [`proposal.md`](../proposal.md) v0.3, [`rule.md`](../rule.md). Thay th�
 
 | Ai | Task | Sản phẩm bàn giao |
 |---|---|---|
-| **Dev 1** | **D1-8 Lập lịch, thông báo, kiểm thử bảo mật; chuẩn bị hạ tầng** (`FR-6.1`): `@Scheduled` dọn OTP và refresh token hết hạn, dọn giỏ hàng bỏ quên quá 30 ngày; **email khi đơn đổi trạng thái** (nghe sự kiện, thử lại khi lỗi, lỗi gửi không làm hỏng giao dịch); kiểm thử **IDOR** (đơn, hồ sơ, giỏ) và ma trận RBAC; **mở sớm** dự án GCP, kiểm tra thanh toán, tạo instance Cloud SQL (mất thời gian chờ) | Test xanh; Cloud SQL sẵn sàng |
+| **Dev 1** | **D1-8 Lập lịch và kiểm thử bảo mật** (`FR-6.1`): chạy `CleanupJobService` qua `@Scheduled` để xóa OTP và refresh token hết hạn; kiểm tra log và kết quả xóa; kiểm thử **IDOR** (đơn, hồ sơ, giỏ) và ma trận RBAC. Email OTP chạy qua mail relay HTTPS trên production; email khi đơn đổi trạng thái không thuộc MVP. | Job chạy theo cron; kiểm thử RBAC/IDOR có kết quả lưu lại |
 | **Dev 2** | **D2-8 Chi tiết sản phẩm và dữ liệu mẫu danh mục** (`TR-C4`): trang chi tiết (thư viện ảnh, chọn màu/size, tồn kho, thẻ, nút thêm vào giỏ, trạng thái hết hàng); biểu tượng giỏ có số lượng; **script sinh dữ liệu mẫu** `scripts/gen_seed.py` → migration seed hồ sơ `demo`: ~8 danh mục, ~15 thẻ, ~40 sản phẩm tên và mô tả tiếng Việt thực tế, ~150 biến thể, ảnh placeholder sinh tự động | App khởi động hồ sơ `demo` có sẵn cửa hàng đầy đủ |
 | **Dev 3** | **D3-8 Giao diện đơn hàng** (`FR-3, TR-A2`): "Đơn của tôi" (lọc, danh sách, chi tiết có dòng thời gian trạng thái, hủy, đã nhận hàng); màn hình **Staff/Admin** quản lý đơn bằng `DataTable` (≥ 5 lọc), chi tiết, nút chuyển trạng thái theo vai trò, nhập mã vận đơn, điều chỉnh tồn kho | Luồng xử lý đơn đầy đủ bằng giao diện |
 
@@ -110,7 +112,7 @@ Nguồn: [`proposal.md`](../proposal.md) v0.3, [`rule.md`](../rule.md). Thay th�
 
 | Ai | Task | Sản phẩm bàn giao |
 |---|---|---|
-| **Dev 1** | **D1-9 Triển khai lần đầu** (`DL-5, TR-B8`): `Dockerfile` đa giai đoạn (build frontend vào tài nguyên tĩnh của backend); Cloud Run (`max-instances=1`, `min-instances=1` nếu giữ cron); kết nối Cloud SQL; biến môi trường/Secret Manager; Flyway chạy khi khởi động; bật hồ sơ `demo`; **HTTPS**; thử đăng ký với OTP **email thật** | Địa chỉ `*.run.app` truy cập được từ ngoài |
+| **Dev 1** | **D1-9 Triển khai lần đầu** (`DL-5, TR-B8`): Railway frontend Nginx reverse-proxy tới backend; backend kết nối Railway MySQL qua Flyway và Supabase Storage; cấu hình secrets bằng Railway variables; bật hồ sơ `demo`; **HTTPS**; thử đăng ký với OTP email thật qua webhook relay | URL Railway truy cập được từ ngoài; health endpoint báo database và storage `UP` |
 | **Dev 2** | **D2-9 Kiểm thử responsive và rà giao diện** (`TR-A1..A3`): duyệt **toàn bộ màn hình ở 1920×1080, 768×1024, 375×667**, lưu ảnh chụp vào `docs/qa/`; sửa hamburger, kích thước chạm, tràn ngang; rà danh sách kiểm tra loading/empty/confirm/inline validation cho mọi màn hình; đồng bộ `openapi.yaml` với API thật | Báo cáo QA + các sửa lỗi |
 | **Dev 3** | **D3-9 Voucher giao diện và dữ liệu mẫu thương mại** (`FR-2.*, TR-C4`): trang quản trị Voucher (`DataTable`, form có kiểm tra chéo trường, thùng rác); script sinh dữ liệu mẫu: ~25 người dùng, ~40 đơn kèm ~90 dòng hàng và lịch sử trạng thái, ~8 voucher; test cascade xóa người dùng/sản phẩm | Dữ liệu mẫu tổng **> 300 bản ghi**; test xanh |
 
@@ -118,7 +120,7 @@ Nguồn: [`proposal.md`](../proposal.md) v0.3, [`rule.md`](../rule.md). Thay th�
 
 | Ai | Task | Sản phẩm bàn giao |
 |---|---|---|
-| **Dev 1** | **D1-10 Hoàn tất triển khai và tài liệu** (`DL-1, DL-2, DL-5, VC-2`): sửa lỗi môi trường thật, triển khai lại từ `main`, kiểm tra **3 tài khoản mẫu theo vai trò** trên URL công khai; `README.md` đầy đủ (cài đặt từng bước, chạy local, biến môi trường, tài khoản mẫu, triển khai); **xuất sơ đồ ER** (hình) vào `docs/`; rà header bảo mật; gắn tag `v0.1-mvp` | URL công khai hoạt động; README dùng được từ máy sạch |
+| **Dev 1** | **D1-10 Hoàn tất triển khai và tài liệu** (`DL-1, DL-2, DL-5, VC-2`): triển khai phiên bản cuối; kiểm tra **3 tài khoản mẫu theo vai trò** trên URL công khai; xác nhận README chạy được từ máy sạch và giải thích cách nạp biến môi trường; xuất ER diagram SVG; rà header bảo mật; gắn tag release nếu quy trình nhóm yêu cầu | URL công khai và health check hoạt động; README dùng được từ máy sạch; SVG được bàn giao |
 | **Dev 2** | **D2-10 Tài liệu API và sửa lỗi** (`DL-3`): **Postman Collection** (xuất từ `openapi.yaml`) kèm biến môi trường và ví dụ cho từng vai trò; dò lỗi giao diện trên URL công khai và sửa | `docs/postman_collection.json`, `openapi.yaml` khớp thực tế |
 | **Dev 3** | **D3-10 Kiểm thử luồng chính và sửa lỗi** (`FR-5`): chạy kịch bản đặt hàng → xử lý → hoàn tất trên URL công khai; **hai người cùng mua sản phẩm cuối** trên bản triển khai; sửa lỗi; rà số commit mỗi người | Kịch bản nghiệm thu đạt |
 | Cả nhóm | **ALL-3 Cổng MVP** (chiều): chạy danh sách kiểm tra mục 4 | Biên bản đạt/không đạt từng dòng |
@@ -168,11 +170,11 @@ Nguồn: [`proposal.md`](../proposal.md) v0.3, [`rule.md`](../rule.md). Thay th�
 | FR-4.5 | 3NF (ghi chú ngoại lệ có chủ ý) | D1-2, D1-10 | ☐ |
 | FR-5.1 | Máy trạng thái đơn, tồn kho nguyên tử, voucher, tính tiền | D3-1, D3-2, D3-3, D3-5 | ☐ |
 | FR-5.2 | Kiểm tra chéo trường và theo trạng thái DB | D3-4, D2-4, D1-7 | ☐ |
-| FR-6.1 | 3 tính năng nâng cao: Upload, Thông báo email, Lập lịch | D2-6, D1-5, D1-8 | ☐ |
+| FR-6.1 | Upload ảnh, email OTP xác minh, lập lịch dọn OTP/refresh token | D2-6, D1-5, D1-8 | ☐ |
 | TR-A1 | Responsive 3 kích thước, hamburger, chạm tốt (có ảnh chụp) | D2-2, D2-9 | ☐ |
 | TR-A2 | Loading, empty, confirm cho mọi màn hình | D2-2, D2-9 | ☐ |
 | TR-A3 | Inline validation, chống gửi trùng | D2-3, D3-7 | ☐ |
-| TR-B1 | REST chuẩn, mã trạng thái đúng, `/api/v1/...` | D1-3 | ☐ |
+| TR-B1 | REST chuẩn; hiện API chạy `/api/...`, chưa có tiền tố phiên bản `/api/v1/...` theo `rule.md` | D1-3 | **Còn thiếu** |
 | TR-B2 | Validate + làm sạch XSS + kiểm tra file tải lên | D1-3, D2-6 | ☐ |
 | TR-B3 | Try-catch, lỗi có cấu trúc, log lỗi | D1-3 | ☐ |
 | TR-B4 | BCrypt | D1-4 | ☐ |
@@ -188,9 +190,9 @@ Nguồn: [`proposal.md`](../proposal.md) v0.3, [`rule.md`](../rule.md). Thay th�
 | VC-3..5 | ≥ 50 commit, mỗi người ≥ 20, thông điệp chuẩn, nguyên tử | cả nhóm | ☐ |
 | VC-6..8 | `main` được bảo vệ, nhánh riêng, PR có review | D1-1 | ☐ |
 | DL-1 | Mã nguồn + script DB + seed | D1-2, D2-8, D3-9 | ☐ |
-| DL-2 | Sơ đồ ER (hình) | D1-10 | ☐ |
-| DL-3 | OpenAPI + Postman | D2-9, D2-10 | ☐ |
-| DL-5 | URL công khai + tài khoản mẫu mỗi vai trò | D1-9, D1-10 | ☐ |
+| DL-2 | Sơ đồ ER source Mermaid và ảnh SVG | D1-10 | [docs/er-diagram.md](er-diagram.md), [docs/er-diagram.svg](er-diagram.svg) |
+| DL-3 | OpenAPI + Postman khớp API đang chạy | D2-9, D2-10 | [docs/api/openapi.yaml](api/openapi.yaml), [Postman collection](api/welo-postman-collection.json); cần đối chiếu phiên bản endpoint |
+| DL-5 | URL công khai + tài khoản mẫu mỗi vai trò | D1-9, D1-10 | Railway URL và email mẫu ở [README.md](../README.md); cung cấp mật khẩu demo riêng qua kênh an toàn |
 | DL-4 | Báo cáo PDF 25–30 trang | **Tuần 3–4 (NC-2), chờ cấu trúc** | – |
 
 ---
@@ -215,8 +217,9 @@ Nếu cuối ngày 10 vẫn có dòng không đạt ở mục 4, các dòng đó
 ## 6. Ghi chú về các giả định
 
 - Ngày 1 thứ Hai; 5 ngày làm việc mỗi tuần.
-- Nhóm có tài khoản GCP có thanh toán trước ngày 8 (Cloud SQL, Cloud Run). Nếu không có, **dừng và báo** vì ngày 8–10 của Dev 1 phụ thuộc.
+- Kế hoạch gốc giả định GCP, nhưng triển khai as-built dùng Railway + Supabase; theo dõi chi phí, giới hạn instance và backup theo cấu hình thực tế.
 - Có SMTP dùng được cho OTP thật (chọn nhà cung cấp ngày 5).
 - Cấu trúc báo cáo PDF chưa có; việc này nằm ở tuần 3–4.
-- Dev 2 và Dev 3 chưa có tên, dùng nhãn.
-- Mỗi người dùng email git khớp GitHub; hiện repo có 13 commit và chưa thấy commit của Dev 1.
+- Phân công hiện tại: Dev 1 (Quang), Dev 2 (Nguyên), Dev 3 (Kiệt), theo `proposal.md`.
+- Local `.env` chỉ là file mẫu; Spring Boot không tự nạp file này khi chạy Maven. Làm theo hướng dẫn export biến môi trường trong `README.md`.
+- Báo cáo PDF DL-4 vẫn chờ cấu trúc chính thức từ giảng viên; không tự đoán định dạng.

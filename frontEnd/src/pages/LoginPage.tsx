@@ -88,8 +88,8 @@ export function LoginPage() {
   return (
     <main className="mx-auto flex min-h-screen max-w-md items-center px-4 py-12">
       <section className="w-full rounded-xl border border-neutral-200 bg-white p-6 shadow-sm">
-        <Link to="/" className="inline-block text-sm font-bold tracking-wider text-[#e60012]">
-          WELO
+        <Link to="/" className="inline-block">
+          <img src="/welo-logo.webp" alt="WELO" className="h-11 w-11 object-cover" />
         </Link>
         <h1 className="mt-2 text-2xl font-bold text-neutral-900">Đăng nhập</h1>
         <p className="mt-1 text-sm text-neutral-600">

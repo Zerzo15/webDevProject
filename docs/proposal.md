@@ -2,20 +2,20 @@
 
 | Mục | Nội dung |
 |---|---|
-| Phiên bản | 0.4 – nhất quán với [`rule.md`](rule.md); ảnh sản phẩm lưu trên bucket; có ma trận tuân thủ từng mã |
-| Ngày | 19/11/2026 |
+| Phiên bản | 0.5 – cập nhật kiến trúc triển khai thực tế Railway + Supabase và trạng thái bàn giao |
+| Ngày | 11/12/2026 |
 | Vai trò người viết | Trưởng nhóm kỹ sư phần mềm |
-| Thời gian | **4 tuần**: **MVP trong 2 tuần đầu** (đáp ứng toàn bộ yêu cầu chức năng và kỹ thuật của `rule.md`, đã triển khai trực tuyến) + **2 tuần sau** (việc bắt buộc còn lại, rồi tính năng nâng cao theo thứ tự ưu tiên; không kịp thì bỏ) |
+| Kế hoạch ban đầu | **4 tuần**: MVP 2 tuần đầu (mục tiêu đáp ứng `rule.md` và triển khai trực tuyến), sau đó 2 tuần cho việc bắt buộc và tính năng nâng cao. Đây là kế hoạch gốc, không phải xác nhận trạng thái tuân thủ hiện tại. |
 | Nhóm | 3 thành viên: Dev 1 (Quang), Dev 2 (Nguyên), Dev 3 (Kiệt) |
 | Nền tảng | Web responsive (PWA). Không có Mobile App |
 | Mô hình kinh doanh | Một shop duy nhất (WELO), không phải sàn đa người bán |
-| Kế hoạch chi tiết 2 tuần đầu | [`docs/mvp-daily-plan.md`](docs/mvp-daily-plan.md) |
+| Kế hoạch chi tiết 2 tuần đầu | [`mvp-daily-plan.md`](mvp-daily-plan.md) |
 
 **Nhãn:** **[MVP]** xong trong 2 tuần đầu · **[BB]** bắt buộc, làm ở tuần 3–4, **không được cắt** · **[NC-n]** hoàn thiện/nâng cao, n là thứ tự ưu tiên, hết thời gian thì bỏ · **[BỎ]** không làm trong 4 tuần này.
 
 **Giả định thời gian:** 1 tuần = 5 ngày làm việc; 2 tuần = 10 ngày công mỗi người, 30 ngày công cả nhóm cho MVP. Ngày 1 là thứ Hai (xem `docs/mvp-daily-plan.md`).
 
-> **Cảnh báo về khả năng hoàn thành:** `rule.md` được chọn đưa **toàn bộ vào MVP 2 tuần**. Ước lượng khối lượng khớp đúng 30 ngày công, **gần như không có dư** (mục 8.5, 9). Rủi ro trễ rất cao; kế hoạch có điểm kiểm tra ngày 5 và thứ tự cắt (mục 8.4). Các con số ngày công là **ước lượng**, nhóm xác nhận lại ở ngày 1.
+> **Trạng thái tài liệu:** Đây là proposal và kế hoạch ban đầu; các lựa chọn hạ tầng GCP bên dưới đã được thay bằng cấu hình đang chạy. Cấu hình vận hành hiện tại là Railway (frontend/backend/MySQL) + Supabase Storage; xem [`README.md`](../README.md). Các mục đánh dấu chưa phù hợp phải được xử lý hoặc được giảng viên chấp thuận, không được xem là đạt chỉ vì tài liệu đã thay đổi.
 
 ---
 
@@ -25,7 +25,7 @@ WELO là website thương mại điện tử của một shop thời trang. Ngo�
 
 Mục tiêu 2 tuần đầu: một hệ thống bán hàng hoàn chỉnh, **đáp ứng mọi mục bắt buộc của `rule.md`** (đối chiếu từng mã ở mục 2) và **chạy trên URL công khai HTTPS**.
 
-Hiện trạng mã nguồn: backend Spring Boot / Java 21 / MySQL đã có khung xác thực JWT và một phần entity; nhiều phần bắt buộc (OTP, refresh token, CSRF, controller catalog/commerce, migration Flyway, triển khai) chưa có. Frontend hiện là HTML/CSS tĩnh "UNIKURO", sẽ được thay bằng React + Tailwind mang tên WELO. Hiện trạng chi tiết xem [`codebase.md`](codebase.md).
+Hiện trạng mã nguồn và cách chạy được mô tả trong [`README.md`](../README.md). Ứng dụng hiện dùng Spring Boot / Java 21 / MySQL, React / TypeScript / Vite, Railway và Supabase Storage. Kế hoạch chi tiết ban đầu vẫn được giữ để đối chiếu tiến độ, nhưng không còn là hướng dẫn triển khai hiện hành.
 
 ---
 
@@ -62,7 +62,7 @@ Mỗi mã trong `rule.md` có đúng một dòng: cách đáp ứng, nơi mô t�
 | FR-4.5 | 3NF; ngoại lệ có chủ ý ghi rõ (giá/địa chỉ chốt lúc đặt) | 7.1 | Dev 1 |
 | FR-5.1 | Máy trạng thái đơn, trừ kho nguyên tử, voucher 3 loại, tính tiền `BigDecimal` | 6 | Dev 3 |
 | FR-5.2 | Kiểm tra theo trạng thái DB, kiểm tra chéo trường, `CHECK` ở DB | 6.4 | Dev 3 |
-| FR-6.1 | 3 tính năng nâng cao: Upload ảnh (bucket), Thông báo email, Lập lịch cron | 5.3 | Dev 2, Dev 1 |
+| FR-6.1 | Upload ảnh trên Supabase Storage, email xác minh OTP, và job định kỳ dọn OTP/refresh token hết hạn | 5.3 | Dev 2, Dev 1 |
 
 ### 2.2. Kỹ thuật (TR)
 
@@ -71,14 +71,14 @@ Mỗi mã trong `rule.md` có đúng một dòng: cách đáp ứng, nơi mô t�
 | TR-A1 | Responsive; kiểm thử 1920×1080, 768×1024, 375×667; menu hamburger trên di động; nút/ form đủ lớn cho cảm ứng | 5 | Dev 2 |
 | TR-A2 | Hệ thống thành phần dùng chung: loading, empty state kèm hướng dẫn, `ConfirmDialog` cho hành động hủy diệt | 3.3 | Dev 2 |
 | TR-A3 | Inline validation, thông báo lỗi rõ, khóa nút khi đang gửi (chống gửi trùng); đặt hàng có `Idempotency-Key` | 3.3, 5.1 | Dev 2/3 |
-| TR-B1 | REST chuẩn, JSON, `/api/v1/...`, mã trạng thái đúng; tài liệu sinh bằng springdoc | 3.3 | Dev 1 (khung) |
+| TR-B1 | **Chưa đạt đầy đủ:** API hiện chạy dưới `/api/...`; `rule.md` yêu cầu chiến lược phiên bản `/api/v1/...`. Cần thay đổi route/API và cập nhật client, OpenAPI, Postman; tài liệu này không coi đó là hoàn tất | 3.3 | Dev 1 (khung) |
 | TR-B2 | Validate mọi đầu vào ở server; làm sạch XSS; upload kiểm tra kích thước + nội dung thật của tệp | 3.3 | Dev 1/2 |
 | TR-B3 | `GlobalExceptionHandler`, lỗi có cấu trúc (ProblemDetails), log kèm `requestId` | 3.3 | Dev 1 |
 | TR-B4 | BCrypt cost 12; không plain text/MD5 | 4.2 | Dev 1 |
 | TR-B5 | Chỉ dùng JPA/`Specification`/truy vấn tham số, không nối chuỗi SQL | 3.3 | Cả nhóm |
 | TR-B6 | CSRF token cho mọi `POST/PUT/PATCH/DELETE`; CSP; thoát đầu ra (React mặc định) | 3.3 | Dev 1 |
 | TR-B7 | JWT + refresh token xoay vòng; kiểm tra quyền trước mọi thao tác nhạy cảm | 4.2 | Dev 1 |
-| TR-B8 | HTTPS do Cloud Run cấp; rate limit đăng nhập (khóa tạm theo email trong DB + giới hạn theo IP) | 3.3, 4.2 | Dev 1 |
+| TR-B8 | HTTPS trên Railway; rate limit đăng nhập theo IP + login ID trong bộ nhớ của tiến trình backend (không phải bộ đếm dùng chung giữa nhiều replica) | 3.3, 4.2 | Dev 1 |
 | TR-C1 | ≥ 12 bảng chính, ≥ 3 bảng trung gian, > 100 cột | 7.1 | Dev 1 |
 | TR-C2 | PK tự tăng, FK ở DB, `NOT NULL`, `UNIQUE`, `CHECK` | 7.1 | Dev 1 |
 | TR-C3 | 3NF; chỉ mục cho mọi FK và cột lọc, không trùng với `UNIQUE` | 7.1 | Dev 1 |
@@ -97,10 +97,10 @@ Mỗi mã trong `rule.md` có đúng một dòng: cách đáp ứng, nơi mô t�
 | VC-7 | Nhánh `feature/<id>-<mo-ta>`, `bugfix/<id>-<mo-ta>` | 8.1 | Cả nhóm |
 | VC-8 | Gộp bằng Pull Request, ít nhất một người khác review | 8.1 | Cả nhóm |
 | DL-1 | Mã nguồn + migration Flyway + seed `demo` | 7.2 | Dev 1/2/3 |
-| DL-2 | Sơ đồ ER (Mermaid, xuất hình) | 7.1 | Dev 1 |
-| DL-3 | `openapi.json` sinh từ springdoc + Postman Collection xuất ra | 3.3 | Dev 1 |
+| DL-2 | Sơ đồ ER Mermaid và bản SVG xuất kèm | 7.1 | Dev 1 |
+| DL-3 | OpenAPI YAML và Postman Collection khớp với API đang chạy | 3.3 | Dev 1/2 |
 | DL-4 | Báo cáo kỹ thuật PDF 25–30 trang, **[BB-2]**, chờ cấu trúc từ đề bài | 8.5 | Cả nhóm |
-| DL-5 | Triển khai Cloud Run, URL công khai HTTPS, tài khoản mẫu cho Admin/Staff/Customer | 3.4 | Dev 1 |
+| DL-5 | Triển khai Railway, URL công khai HTTPS, tài khoản mẫu cho Admin/Staff/Customer | 3.4 | Dev 1 |
 
 ---
 
@@ -113,26 +113,28 @@ Mỗi mã trong `rule.md` có đúng một dòng: cách đáp ứng, nơi mô t�
 | Backend | Java 21, Spring Boot, Spring Security, Spring Data JPA, Bean Validation, springdoc-openapi |
 | Frontend | **React + TypeScript + Vite + Tailwind CSS** (SPA/PWA) |
 | Cơ sở dữ liệu | MySQL 8 (≥ 8.0.16 để ràng buộc `CHECK` có hiệu lực) |
-| Lưu ảnh | **Google Cloud Storage (bucket)**; DB chỉ lưu khóa đối tượng và URL |
+| Lưu ảnh | Supabase Storage bucket `product-images`; DB lưu khóa đối tượng và URL |
 | Xác thực | JWT (access ngắn) + refresh token xoay vòng; mật khẩu BCrypt |
 | Di trú DB | Flyway; `ddl-auto=validate` |
-| Lập lịch | Cloud Scheduler gọi endpoint nội bộ (triển khai); `@Scheduled` khi chạy local |
+| Lập lịch | Spring `@Scheduled` chạy trong backend; mặc định mỗi ngày lúc 03:00 UTC |
 | AI (tuần 3–4) | Claude (`claude-sonnet-5-5`) qua interface `LlmClient` |
 
-### 3.2. Kiến trúc: modular monolith, **một khối triển khai**
+### 3.2. Kiến trúc: modular monolith, frontend/backend triển khai riêng
 
-Backend chia module theo package (identity, catalog, commerce, inventory, notification, storage). **Frontend được build thành tệp tĩnh và do chính backend phục vụ**, nên SPA và API cùng một địa chỉ (cùng origin). Lợi ích: không phải cấu hình CORS, cookie refresh/CSRF hoạt động đơn giản, chỉ một thứ để triển khai. Ảnh sản phẩm được trình duyệt tải thẳng từ bucket (URL công khai chỉ đọc); mọi thao tác **ghi/xóa** ảnh đi qua backend.
+Backend là một ứng dụng Spring Boot, frontend là một ứng dụng React/Nginx riêng. Nginx reverse-proxy `/api/**` tới backend để trình duyệt dùng cùng origin cho API, refresh cookie và CSRF. Supabase Storage công khai ảnh đọc; mọi thao tác **ghi/xóa** ảnh đi qua backend.
 
 ```
- Trình duyệt ──HTTPS──▶ Cloud Run (1 container: Spring Boot + SPA tĩnh)
-      │                         │
-      │                         ├── Cloud SQL (MySQL 8)
-      │                         ├── Bucket (ghi/xóa ảnh qua service account)
-      │                         ├── SMTP (email OTP/thông báo), Claude API (tuần 3–4)
-      │                         ▲
-      │                Cloud Scheduler ──▶ POST /internal/jobs/cleanup (có token)
-      └──(đọc ảnh)──▶ Bucket (công khai chỉ đọc)
- Phát triển: Vite dev server (http://localhost:5173, proxy /api) + Spring Boot (http://localhost:8080) + MySQL local + LocalStorageService (./uploads)
+ Trình duyệt ──HTTPS──▶ Railway Frontend (Nginx)
+      │                         │ reverse proxy /api/**
+      │                         ▼
+      │                  Railway Backend (Spring Boot)
+      │                    ├── Railway MySQL
+      │                    ├── Supabase Storage (ghi/xóa qua backend)
+      │                    ├── Google Apps Script HTTPS mail relay (OTP)
+      │                    └── @Scheduled cleanup trong tiến trình backend
+      └──(đọc ảnh công khai)──▶ Supabase Storage bucket
+ Phát triển: Vite (localhost:5173, proxy /api) + Spring Boot (localhost:8080)
+             + MySQL local/Docker + LocalStorageService (./uploads)
 ```
 
 ### 3.3. Quyết định kỹ thuật kèm lý do
@@ -140,28 +142,28 @@ Backend chia module theo package (identity, catalog, commerce, inventory, notifi
 | Hạng mục | Chọn | Lý do |
 |---|---|---|
 | Bộ khung CRUD dùng chung | Backend: lớp nền `Auditable` (audit + xóa mềm), `PageResponse` có `from/to/totalElements`, bộ dựng `Specification` cho lọc và sắp xếp nhiều cột. Frontend: `DataTable` có bộ lọc, cỡ trang, thống kê, thùng rác; `ConfirmDialog`; bộ form có kiểm tra dòng | `rule.md` đòi bộ lọc, phân trang, xóa mềm, audit cho **mọi** thực thể: dựng một lần rồi dùng lại là cách duy nhất cho vừa thời gian |
-| Lưu ảnh | **Bucket**, qua interface `StorageService` với hai bản cài: `GcsStorageService` (triển khai) và `LocalStorageService` (ghi `./uploads`, gitignore; dùng khi dev và test), chọn bằng `storage.provider` | Ổ đĩa Cloud Run là tạm thời nên không lưu tệp trên đĩa; không phình DB; ảnh được cache. Bản local giữ cho máy không có GCP/Docker không bị chặn |
+| Lưu ảnh | `ImageStorageService` + `ImageBlobStore`; dùng `SupabaseImageBlobStore` khi `app.storage.provider=supabase`, `LocalImageBlobStore` khi phát triển/test | Backend giữ service-role key trong biến môi trường; bucket cho phép đọc ảnh công khai, nhưng upload/xóa chỉ qua backend. Không commit service-role key |
 | Luồng upload ảnh | Client gửi `multipart` tới backend → kiểm tra **≤ 2 MB, định dạng và nội dung thật (magic bytes) là jpeg/png/webp** → đặt tên object bằng UUID → ghi lên bucket → lưu `object_key`, `url`, `content_type`, `size_bytes`, `sort_order`, `is_primary` | `TR-B2`: kiểm tra kỹ file tải lên; tên ngẫu nhiên tránh đè tệp và đoán đường dẫn |
-| Quyền truy cập bucket | Uniform access; `allUsers` chỉ đọc object; chỉ service account của Cloud Run được ghi/xóa (dùng ADC, **không có tệp khóa**); `Cache-Control` dài cho ảnh tên UUID | Ảnh sản phẩm không nhạy cảm; URL cố định, cache được, ít code nhất |
+| Quyền truy cập bucket | Bucket `product-images` công khai để đọc ảnh; backend gọi Supabase Storage bằng `SUPABASE_SERVICE_ROLE_KEY` để ghi/xóa | Chỉ cấp service-role key cho backend Railway; không đưa key vào frontend hoặc repository |
 | Chống bán lố | `UPDATE … SET stock = stock - ? WHERE stock >= ?` + `@Version` | Không cần Redis ở một bản chạy |
-| Giới hạn tần suất | Khóa tạm theo email lưu trong DB (`failed_login_count`, `locked_until`); giới hạn theo IP trong bộ nhớ (Bucket4j) | Khóa theo email bền qua các lần khởi động; Cloud Run đặt `max-instances=1` để bộ đếm IP nhất quán |
-| Lập lịch | Endpoint nội bộ `POST /internal/jobs/cleanup` do **Cloud Scheduler** gọi, bảo vệ bằng token trong Secret Manager (so sánh hằng thời gian), loại khỏi CSRF; việc: dọn OTP và refresh token hết hạn, giỏ hàng bỏ quên quá 30 ngày, ảnh mồ côi trên bucket. Local dùng `@Scheduled` | Cho phép Cloud Run scale về 0 (không cần `min-instances=1`, rẻ hơn). Chọn việc dọn dẹp để không đụng quy tắc nghiệp vụ của đơn hàng |
+| Giới hạn tần suất | `LoginRateLimiter` giới hạn theo IP + login ID trong bộ nhớ tiến trình; cấu hình mặc định 5 lần / 900 giây | Trạng thái không dùng chung giữa nhiều backend replica và mất khi tiến trình khởi động lại; giữ một replica hoặc thay bằng kho dùng chung nếu cần scale ngang |
+| Lập lịch | `CleanupJobService` dùng `@Scheduled`, mặc định 03:00 UTC mỗi ngày; hiện dọn OTP và refresh token hết hạn | Đây là job trong backend Railway, không phải Cloud Scheduler hay endpoint nội bộ. Chưa dọn giỏ bỏ quên hoặc ảnh mồ côi; không mô tả các tác vụ đó như tính năng đã có |
 | CSRF | Bật CSRF của Spring Security với cookie `XSRF-TOKEN` + header `X-XSRF-TOKEN` cho mọi `POST/PUT/PATCH/DELETE` | Đáp ứng `TR-B6` đúng nghĩa đen, kể cả khi dùng JWT |
 | Làm sạch XSS | Làm sạch các trường văn bản tự do ở server (mô tả, ghi chú), React thoát đầu ra mặc định, header CSP | `TR-B2`, `TR-B6` |
 | Xử lý lỗi | `GlobalExceptionHandler`; phản hồi lỗi có cấu trúc (ProblemDetails: mã, thông báo thân thiện, lỗi theo trường); log kèm `requestId`, không lộ stack trace ra client | `TR-B3`, `FR-2.7` |
-| Tài liệu API | springdoc-openapi sinh `openapi.json` từ code, commit bản xuất vào `docs/api/`; Postman Collection xuất từ đó | Rẻ hơn viết tay `openapi.yaml` và không lệch khỏi code (`DL-3`) |
-| Email | SMTP qua biến môi trường (chọn nhà cung cấp ở ngày 5); ở local ghi OTP ra console nếu chưa cấu hình | Triển khai thật cần email thật cho OTP |
+| Tài liệu API | `docs/api/openapi.yaml` và Postman Collection là tài liệu bàn giao; cập nhật chúng cùng thay đổi API và đối chiếu với route đang chạy | Bản YAML hiện mô tả route `/api/...`; không khẳng định đã đáp ứng `/api/v1/...` |
+| Email | Email OTP qua SMTP local hoặc HTTPS webhook relay trên Railway | Email thông báo đổi trạng thái đơn đã được cắt khỏi MVP; email OTP vẫn bắt buộc |
 | Kiểm thử | JUnit 5; DB test riêng; Testcontainers chỉ khi máy có Docker (một số máy chưa có) | |
 
-### 3.4. Triển khai (cuối tuần 2)
+### 3.4. Triển khai hiện tại (Railway + Supabase)
 
-Theo cấu hình hạ tầng ban đầu của nhóm: **Google Cloud Run + Cloud SQL (MySQL) + Cloud Storage**, HTTPS do Cloud Run cấp (địa chỉ `*.run.app`).
+Triển khai hiện hành dùng các service riêng trên Railway cho frontend, backend và MySQL; Supabase Storage giữ ảnh sản phẩm. URL công khai và hướng dẫn biến môi trường được duy trì trong [`README.md`](../README.md).
 
-- Build từ mã nguồn bằng Cloud Build (không cần Docker ở máy cá nhân); `Dockerfile` đa giai đoạn vẫn có để chạy ở nơi khác.
-- Cấu hình bí mật (mật khẩu DB, khóa JWT, SMTP, token của job) bằng biến môi trường/Secret Manager, không vào repo. Truy cập bucket bằng service account gắn vào Cloud Run, không dùng tệp khóa.
-- Flyway chạy khi khởi động; seed dữ liệu mẫu bật bằng hồ sơ `demo`.
-- Cloud Scheduler tạo một job định kỳ (ví dụ mỗi ngày) gọi `POST /internal/jobs/cleanup`.
-- **Chi phí:** Cloud SQL tính phí (cần tài khoản GCP có thanh toán); Cloud Run scale về 0 khi rảnh; bucket và Cloud Scheduler chỉ phát sinh chi phí nhỏ ở quy mô demo (cần kiểm tra bảng giá hiện hành). Nhóm cần có tài khoản thanh toán trước ngày 8. Nếu không có, cần phương án nền tảng khác (xem rủi ro).
+- Frontend Nginx reverse-proxy `/api/**` tới backend Railway để cookie refresh/CSRF đi cùng origin.
+- Backend kết nối Railway MySQL qua Flyway và Supabase Storage bằng biến môi trường; không đưa mật khẩu, JWT secret, webhook secret hoặc Supabase service-role key vào repository.
+- Backend gửi email OTP qua HTTPS webhook relay khi `APP_MAIL_PROVIDER=webhook`.
+- `CleanupJobService` chạy trong backend bằng `@Scheduled`, mặc định 03:00 UTC mỗi ngày. Railway phải giữ backend chạy để lịch này hoạt động; log thành công chứng minh lần chạy đó, không tự nó chứng minh mọi bản ghi hết hạn đã được xóa.
+- Health check: `/api/health`. Kiểm tra database và storage trước khi coi deployment sẵn sàng.
 
 ---
 
@@ -235,14 +237,14 @@ Mọi màn hình danh sách đều dùng `DataTable` chung (lọc ≥ 5, sắp x
 ### 5.3. Tính năng nâng cao bắt buộc (`FR-6.1`) [MVP]
 
 1. **Quản lý file / Upload:** ảnh sản phẩm lên bucket (kiểm tra định dạng, kích thước, nội dung thật của tệp). MVP bắt buộc **một ảnh chính** cho mỗi sản phẩm; nhiều ảnh là [NC-9].
-2. **Giao tiếp và Thông báo:** email OTP và email khi đơn đổi trạng thái.
-3. **Lập lịch tự động (cron):** Cloud Scheduler gọi job dọn OTP và refresh token hết hạn, giỏ hàng bỏ quên quá 30 ngày, ảnh mồ côi trên bucket.
+2. **Giao tiếp và Thông báo:** email OTP xác minh tài khoản. Email thông báo đổi trạng thái đơn đã được hoãn/cắt khỏi MVP.
+3. **Lập lịch tự động (cron):** backend chạy `CleanupJobService` để xóa OTP và refresh token hết hạn; hiện chưa dọn giỏ hàng bỏ quên hoặc ảnh mồ côi.
 
 Làm thêm ở tuần 3–4: **Tìm kiếm nâng cao/AI** (NC-3) và **Báo cáo kèm biểu đồ** (NC-4).
 
 ### 5.4. Gợi ý trang phục bằng AI [NC-3]
 
-Hồ sơ cơ thể → nhập ngữ cảnh → 1–3 bộ trang phục chỉ gồm sản phẩm còn hàng, backend kiểm chứng đầu ra. Dùng quan hệ nhiều-nhiều chuẩn hóa (`outfit_recommendation_items`) thay cho cột chuỗi danh sách id. Đặc tả chi tiết sẽ viết thành `docs/ai-spec.md` khi bắt đầu NC-3.
+Tính năng AI chưa được triển khai trong MVP. Schema hiện có bảng `outfit_recommendation`; chưa có đặc tả/hợp đồng đã duyệt cho luồng gợi ý hoặc bảng nối sản phẩm. Trước khi làm NC-3, cần chốt mô hình và ghi đặc tả; không coi `outfit_recommendation_items` là bảng đã tồn tại.
 
 ### 5.5. Ngoài phạm vi 4 tuần [BỎ]
 
@@ -311,7 +313,7 @@ Kiểm tra theo trạng thái cơ sở dữ liệu (không đặt hàng khi hế
 | Danh mục hàng | `categories` (tự tham chiếu cha-con), `tags`, `products`, `product_variants`, `product_images` | `product_images` lưu `object_key`, `url`, `content_type`, `size_bytes`, `sort_order`, `is_primary` (ảnh nằm trên bucket) |
 | **Nhiều-nhiều** | **`product_tags`** (Product ⇄ Tag), **`cart_items`** (Cart ⇄ Variant), **`order_items`** (Order ⇄ Variant, có số lượng và giá chốt) | ≥ 2 bảng trung gian ✔ |
 | Thương mại | `carts`, `orders`, `order_status_history`, `vouchers`, `voucher_usages` | |
-| AI (NC-3) | `outfit_recommendations`, `outfit_recommendation_items` | quan hệ nhiều-nhiều thứ tư |
+| AI (NC-3) | `outfit_recommendation` (bảng hiện có; tính năng chưa triển khai) | Chưa có bảng nối recommendation-item trong V1–V7 |
 
 - **Một-nhiều** (≥ 2 ✔): `users → orders`, `categories → products`, `products → product_variants`, `products → product_images`, `orders → order_items`, `categories → categories` (cha-con), `users → refresh_tokens`.
 - **Bảng thực thể chính** (không tính bảng trung gian): ≥ 12; **tổng cột** dự kiến > 100 (yêu cầu ≥ 50).
@@ -334,7 +336,7 @@ Script Flyway/SQL chạy tự động ở hồ sơ `demo` (đường dẫn seed 
 ### 8.1. Nguyên tắc làm việc
 
 - **Chia theo chiều dọc (full-stack)**: mỗi người sở hữu module từ DB đến giao diện. Bộ khung dùng chung (mục 3.3) được dựng sớm và dùng lại.
-- Hợp đồng API: đổi API thì cập nhật bản `openapi.json` xuất từ springdoc trong cùng PR; dùng dữ liệu giả ở frontend cho phần backend chưa xong.
+- Hợp đồng API: đổi API thì cập nhật `docs/api/openapi.yaml` và Postman Collection trong cùng PR; dùng dữ liệu giả ở frontend cho phần backend chưa xong.
 - **Git (`VC-*`):**
   - `.gitignore` bao gồm IDE, `target/`, `node_modules/`, `.env`, `uploads/`, log; không commit mật khẩu, khóa hay token.
   - Commit theo chuẩn Conventional Commits (`feat(auth): …`, `fix(cart): …`, `docs: …`), mỗi commit làm **một việc**.
@@ -347,11 +349,11 @@ Script Flyway/SQL chạy tự động ở hồ sơ `demo` (đường dẫn seed 
 
 | Thành viên | Sở hữu |
 |---|---|
-| **Dev 1 – Quang** | Hạ tầng cấu hình và schema Flyway, bộ khung backend dùng chung (`Auditable`, `PageResponse`, xử lý lỗi), bảo mật (JWT, CSRF, rate limit), đăng ký/đăng nhập/OTP/hồ sơ, quản lý người dùng, email, endpoint job + Cloud Scheduler, `GcsStorageService` và cấu hình bucket/IAM, **triển khai Cloud Run**, README |
-| **Dev 2 – Nguyên** | Khung frontend và bộ thành phần dùng chung, danh mục, sản phẩm/biến thể/thẻ/ảnh (giao diện `StorageService` + `LocalStorageService` + kiểm tra upload), trang bán hàng (danh sách, chi tiết), dữ liệu mẫu danh mục và nạp ảnh mẫu, kiểm thử responsive |
+| **Dev 1 – Quang** | Hạ tầng cấu hình và schema Flyway, bộ khung backend dùng chung (`Auditable`, `PageResponse`, xử lý lỗi), bảo mật (JWT, CSRF, rate limit), đăng ký/đăng nhập/OTP/hồ sơ, quản lý người dùng, email relay, `CleanupJobService`, Supabase Storage configuration, triển khai Railway, README |
+| **Dev 2 – Nguyên** | Khung frontend và bộ thành phần dùng chung, danh mục, sản phẩm/biến thể/thẻ/ảnh (`ImageStorageService` + `ImageBlobStore` + kiểm tra upload), trang bán hàng (danh sách, chi tiết), dữ liệu mẫu danh mục và nạp ảnh mẫu, kiểm thử responsive |
 | **Dev 3 – Kiệt** | Máy trạng thái đơn, tồn kho, giỏ hàng, voucher, đặt hàng COD, đơn của tôi, quản trị đơn, dữ liệu mẫu thương mại, giao diện giỏ/đặt hàng/đơn/voucher |
 
-Kế hoạch **từng ngày, từng người** cho 2 tuần đầu: [`docs/mvp-daily-plan.md`](docs/mvp-daily-plan.md) (cần cập nhật theo bản này, xem mục 10).
+Kế hoạch **từng ngày, từng người** cho 2 tuần đầu: [`mvp-daily-plan.md`](mvp-daily-plan.md).
 
 ### 8.3. Mốc
 
@@ -397,37 +399,36 @@ Với sức chứa ≈ 24 ngày công, dự kiến làm tới **NC-6**; NC-7 tr�
 | Rủi ro | Mức | Biện pháp |
 |---|---|---|
 | **MVP đúng 30/30 ngày công, gần như không dư** (đã gồm thêm ~0,5–1 ngày cho bucket) | Rất cao | Kế hoạch ngày 1–10 đã xếp đầy; bộ khung dùng chung dựng sớm; chỉ bắt buộc một ảnh chính; điểm kiểm tra ngày 5; thứ tự cắt 8.4; nếu trễ ngày 10 thì dùng một phần tuần 3 cho MVP, đẩy NC xuống (BB không đẩy) |
-| Nhóm chưa có tài khoản GCP có thanh toán (Cloud SQL, Cloud Run, bucket) | Cao | Xác nhận trước ngày 8. Nếu không, chọn nền tảng khác chạy được container, MySQL và lưu đối tượng (cần kiểm tra gói miễn phí hiện hành) và báo lại, vì kế hoạch ngày 8–10 phụ thuộc |
-| Cấu hình bucket/IAM sai (ảnh không hiện hoặc ai cũng ghi được) | Trung bình | Chỉ service account của Cloud Run được ghi; kiểm tra thủ công hai trường hợp trước cổng MVP; `LocalStorageService` giúp dev không bị chặn |
+| Cấu hình bucket sai hoặc lộ service-role key | Cao | Kiểm tra ảnh đọc được công khai; thử upload/xóa chỉ qua backend; giữ key ở Railway variables, không đặt trong frontend/repository |
 | Chưa có ảnh mẫu thực tế cho 40 sản phẩm | Trung bình | Chọn ảnh có thể dùng hợp pháp hoặc tự chụp/tạo; giao cho Dev 2 trong ngày 6–7; nếu chậm, dùng ảnh minh họa chung theo danh mục |
 | Chưa có cấu trúc báo cáo PDF | Trung bình | Nhận cấu trúc từ đề bài trước ngày 11; viết dần các phần từ ngày 8 |
 | Số commit: cần ≥ 50 và mỗi người ≥ 20 | Cao | ≥ 2 commit/ngày/người ngay từ ngày 1; kiểm tra `git shortlog -sne` mỗi cuối tuần; sửa email git |
 | Bảo vệ nhánh `main` cần quyền chủ repo (Zerzo15) và có thể phụ thuộc gói GitHub | Trung bình | Nhờ chủ repo bật ngày 1; nếu không bật được thì quy ước review bằng PR và ghi nhận trong README |
 | Email OTP thật cần SMTP và có thể bị chặn | Trung bình | Chọn nhà cung cấp SMTP ở ngày 5; ở local ghi OTP ra console |
-| Endpoint job bị gọi trái phép | Thấp | Token trong Secret Manager, so sánh hằng thời gian, không nằm dưới `/api` |
-| Bộ đếm giới hạn IP trong bộ nhớ không đúng nếu có nhiều instance | Thấp | `max-instances=1`; khóa theo email nằm trong DB nên vẫn đúng |
-| Mật khẩu DB đã từng commit trong cấu hình | Cao | Đổi mật khẩu, chuyển sang `.env`/Secret Manager trong ngày 1 |
+| `@Scheduled` và rate limiter là trạng thái trong tiến trình | Trung bình | Không scale backend ngang nếu chưa chuyển cleanup sang scheduler leader/managed job và rate limit sang kho dùng chung |
+| Cấu hình local dùng `.env` nhưng Spring Boot không tự đọc `.env` | Trung bình | README phải hướng dẫn export biến môi trường hoặc dùng Docker Compose |
+| API chưa có tiền tố phiên bản `/api/v1` | Cao | Đây là sai khác với `TR-B1` trong `rule.md`; cần thay đổi route và đồng bộ frontend, OpenAPI, Postman, hoặc xin chấp thuận chính thức |
 | Máy một số thành viên không có Docker | Thấp | Docker không bắt buộc |
 
 ---
 
 ## 10. Các quyết định đã chốt và do trưởng nhóm tự đặt
 
-**Đã chốt:** tên WELO; một shop; COD ở MVP; web responsive/PWA; MVP 2 tuần gồm toàn bộ `rule.md`; **triển khai sớm vào cuối tuần 2**; báo cáo PDF: cấu trúc sẽ nhận sau; LLM Claude `claude-sonnet-5-5`; frontend React + Vite + Tailwind; voucher 3 loại, một voucher mỗi đơn, có đơn tối thiểu; `gender` MALE/FEMALE/OTHER, `bodyShape` RECTANGLE/TRIANGLE/INVERTED_TRIANGLE/HOURGLASS/OVAL, `skinTone` FAIR/LIGHT/MEDIUM/TAN/DEEP; đăng nhập chỉ email; **ảnh sản phẩm lưu trên bucket**; bucket công khai chỉ đọc; cron chạy bằng Cloud Scheduler; Dev 1 Quang, Dev 2 Nguyên, Dev 3 Kiệt.
+**Đã chốt:** tên WELO; một shop; COD ở MVP; web responsive/PWA; triển khai Railway (frontend/backend/MySQL) + Supabase Storage; email OTP qua webhook relay trên production; bucket ảnh công khai chỉ đọc, backend giữ quyền ghi/xóa; cleanup chạy bằng `@Scheduled`; email trạng thái đơn, AI, VietQR và UI trả hàng/hoàn tiền không thuộc MVP; Dev 1 Quang, Dev 2 Nguyên, Dev 3 Kiệt.
 
 **Do trưởng nhóm tự đặt (có thể đổi):**
 
 1. Thêm vai trò **STAFF** để có ≥ 3 vai trò thật trong DB.
 2. **4 thực thể CRUD:** `Category`, `Product`, `User`, `Voucher` (chọn vì mỗi cái có ≥ 5 bộ lọc tự nhiên).
-3. **3 tính năng nâng cao:** Upload (bucket), Thông báo (email), Lập lịch (Cloud Scheduler). AI và biểu đồ làm ở tuần 3–4.
+3. **3 tính năng nâng cao:** Upload (bucket), email OTP, và lập lịch dọn token. Email đổi trạng thái đơn được cắt khỏi MVP.
 4. AI chuyển khỏi MVP vì không nằm trong `rule.md`.
-5. Triển khai **Cloud Run + Cloud SQL + Cloud Storage**, một container phục vụ cả giao diện và API.
-6. `StorageService` có bản local để dev và test không cần GCP.
-7. Tài liệu API sinh từ springdoc thay vì viết tay `openapi.yaml`.
+5. Triển khai **Railway + Supabase Storage**, frontend Nginx proxy tới backend riêng.
+6. `ImageBlobStore` có bản local để dev và test không cần Supabase.
+7. Tài liệu API bàn giao hiện là `docs/api/openapi.yaml` và Postman Collection; chúng phải được đồng bộ với route thực tế.
 8. Phí ship **một mức cố định** trong MVP.
 9. Bỏ VietQR, trả hàng/hoàn tiền khỏi 4 tuần; đánh giá, sổ địa chỉ, phí ship theo tỉnh vào hàng đợi NC.
 10. Đơn COD có trạng thái ban đầu là `Chờ xác nhận` (không có bước `Chờ thanh toán`).
 11. Báo cáo PDF và rà soát tuân thủ chuyển thành **[BB]**, không thuộc hàng đợi có thể bỏ.
 12. Không cho xóa cứng sản phẩm/biến thể còn nằm trong đơn hàng; xóa mềm đổi hậu tố để giải phóng giá trị duy nhất.
 
-**Tài liệu liên quan cần cập nhật cho khớp bản này:** `docs/mvp-daily-plan.md` (task bucket, Cloud Scheduler, ảnh mẫu, kiểm tra cuối ngày 10 theo ma trận mục 2, BB-1/BB-2), `codebase.md` (mục công nghệ, mô hình dữ liệu, `product_images`, cascade), và các tài liệu mà bản này nhắc nhưng chưa có: `docs/api/openapi.json`, `docs/er-notes.md`, `docs/ai-spec.md`.
+**Tài liệu bàn giao hiện hành:** [`README.md`](../README.md), [`docs/api/openapi.yaml`](api/openapi.yaml), [`docs/api/welo-postman-collection.json`](api/welo-postman-collection.json), [`docs/er-diagram.md`](er-diagram.md) và [`docs/er-diagram.svg`](er-diagram.svg). Các mục `docs/data-ownership.md`, `docs/ai-spec.md`, `docs/backlog.md`, `docs/er-notes.md` và `docs/api/openapi.json` không có trong repository hiện tại và không được xem là deliverable đã có. Báo cáo PDF vẫn cần cấu trúc chính thức từ giảng viên.

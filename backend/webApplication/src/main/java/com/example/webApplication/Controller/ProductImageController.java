@@ -23,7 +23,7 @@ import com.example.webApplication.Dto.ProductImageResponse;
 import com.example.webApplication.Dto.ReorderImagesRequest;
 import com.example.webApplication.Service.ImageStorageService;
 
-/** Product image listing (ADMIN/STAFF) and write operations (ADMIN only). */
+/** Product image listing (public) and write operations (ADMIN only). */
 @RestController
 @RequestMapping("/api/products/{productId}/images")
 public class ProductImageController {
@@ -34,8 +34,8 @@ public class ProductImageController {
         this.imageStorageService = imageStorageService;
     }
 
+    /** Public read: the shop detail page shows the same gallery to every visitor. */
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN','STAFF')")
     public ResponseEntity<List<ProductImageResponse>> list(@PathVariable long productId) {
         return ResponseEntity.ok(imageStorageService.list(productId));
     }

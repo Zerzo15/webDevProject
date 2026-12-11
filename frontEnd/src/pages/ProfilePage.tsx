@@ -191,7 +191,7 @@ export function ProfilePage() {
         </form>
       </section>
 
-      <section className="border border-neutral-200 bg-white p-6">
+      <section className="border-2 border-red-500 bg-white p-6">
         <h2 className="text-lg font-semibold text-neutral-900">Đổi mật khẩu</h2>
         <p className="mt-1 text-xs text-neutral-500">
           Sau khi đổi mật khẩu, tất cả phiên đăng nhập (bao gồm phiên hiện tại) sẽ kết thúc để bảo mật.
