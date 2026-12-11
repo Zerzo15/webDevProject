@@ -13,12 +13,17 @@ import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { VouchersPage } from './pages/VouchersPage';
 import { CheckoutPage } from './pages/CheckoutPage';
+import { CartPage } from './pages/CartPage';
 import { CategoriesPage } from './pages/admin/CategoriesPage';
 import { ProductsPage } from './pages/admin/ProductsPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RegisterPage } from './pages/RegisterPage';
 import { VerifyOtpPage } from './pages/VerifyOtpPage';
 import { AdminUsersPage } from './pages/AdminUsersPage';
+import { AdminVouchersPage } from './pages/admin/AdminVouchersPage';
+import { HomePage } from './pages/shop/HomePage';
+import { ProductListPage } from './pages/shop/ProductListPage';
+import { ProductDetailPage } from './pages/shop/ProductDetailPage';
 
 function ComponentShowcase() {
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -66,12 +71,14 @@ export default function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/verify-otp" element={<VerifyOtpPage />} />
-            <Route element={<RequireAuth />}>
-              <Route element={<AppShell />}>
-                <Route path="/" element={<ComponentShowcase />} />
-                <Route path="/products" element={<div className="p-6">Danh sách sản phẩm</div>} />
-                <Route path="/cart" element={<div className="p-6">Giỏ hàng</div>} />
+            <Route element={<AppShell />}>
+              <Route path="/" element={<HomePage />} />
+              <Route path="/products" element={<ProductListPage />} />
+              <Route path="/products/:id" element={<ProductDetailPage />} />
+              <Route path="/showcase" element={<ComponentShowcase />} />
+              <Route element={<RequireAuth />}>
                 <Route element={<RequireAuth allowedRoles={['CUSTOMER']} />}>
+                  <Route path="/cart" element={<CartPage />} />
                   <Route path="/vouchers" element={<VouchersPage />} />
                   <Route path="/checkout" element={<CheckoutPage />} />
                 </Route>
@@ -81,6 +88,9 @@ export default function App() {
                     <Route path="categories" element={<CategoriesPage />} />
                     <Route path="products" element={<ProductsPage />} />
                     <Route path="users" element={<AdminUsersPage />} />
+                    <Route element={<RequireAuth allowedRoles={['ADMIN']} />}>
+                      <Route path="vouchers" element={<AdminVouchersPage />} />
+                    </Route>
                   </Route>
                 </Route>
               </Route>

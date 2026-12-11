@@ -1,9 +1,34 @@
 import { useState } from 'react';
 import { Link, Outlet } from 'react-router';
-import { Menu, X, ShoppingBag, User } from 'lucide-react';
+import { Menu, Search, ShoppingBag, X } from 'lucide-react';
+
+import { useAuth } from '../../auth/AuthContext';
+import { AccountMenu } from './AccountMenu';
+import { HeaderSearch } from './HeaderSearch';
+import { useCartCount } from './useCartCount';
+import { WeloLogo } from './WeloLogo';
+
+type NavItem = { to: string; label: string };
+
+/** Menu theo vai trò: khách và customer chỉ thấy Sản phẩm, admin thấy thêm khu quản trị. */
+function navItemsFor(role: string | undefined): NavItem[] {
+  const items: NavItem[] = [{ to: '/products', label: 'Sản phẩm' }];
+  if (role === 'ADMIN') {
+    items.push({ to: '/admin/categories', label: 'Quản trị' });
+    items.push({ to: '/admin/vouchers', label: 'Voucher' });
+  }
+  return items;
+}
 
 export function AppShell() {
+  const { user } = useAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  const role = user?.role;
+  const showCart = role === undefined || role === 'CUSTOMER';
+  const cartCount = useCartCount(role === 'CUSTOMER');
+  const navItems = navItemsFor(role);
 
   return (
     <div className="min-h-screen flex flex-col bg-white text-neutral-900">
@@ -12,8 +37,7 @@ export function AppShell() {
       </div>
 
       <header className="sticky top-0 z-30 bg-white border-b border-neutral-200">
-        <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
-          {/* Mobile Hamburger (< 768px) */}
+        <div className="max-w-7xl mx-auto px-4 h-[68px] flex items-center gap-3">
           <button
             onClick={() => setDrawerOpen(true)}
             aria-label="Mở menu"
@@ -22,45 +46,67 @@ export function AppShell() {
             <Menu className="w-6 h-6" />
           </button>
 
-          {/* WELO Logo */}
-          <Link to="/" className="bg-[#e60012] text-white font-bold text-xs leading-none w-11 h-11 grid place-items-center tracking-wider shrink-0">
-            WE<br />LO
-          </Link>
+          <WeloLogo />
 
-          {/* Desktop Nav */}
-          <nav className="hidden md:flex items-center gap-6 flex-1 ml-6 font-semibold text-sm">
-            <Link to="/products" className="py-5 hover:text-[#e60012]">Sản phẩm</Link>
-            <Link to="/vouchers" className="py-5 hover:text-[#e60012]">Voucher</Link>
-            <Link to="/admin/categories" className="py-5 hover:text-[#e60012]">Quản trị</Link>
+          <nav className="hidden md:flex items-center gap-6 font-medium text-sm whitespace-nowrap">
+            {navItems.map((item) => (
+              <Link key={item.to} to={item.to} className="py-5 hover:text-[#e60012]">{item.label}</Link>
+            ))}
           </nav>
 
-          {/* Right Icons (>= 44px touch targets) */}
-          <div className="flex items-center gap-1">
-            <Link to="/login" aria-label="Tài khoản" className="min-w-[44px] min-h-[44px] grid place-items-center hover:bg-neutral-100">
-              <User className="w-5 h-5" />
-            </Link>
-            <Link to="/cart" aria-label="Giỏ hàng" className="min-w-[44px] min-h-[44px] grid place-items-center hover:bg-neutral-100 relative">
-              <ShoppingBag className="w-5 h-5" />
-            </Link>
+          <HeaderSearch className="hidden md:flex ml-auto min-w-[160px] max-w-[520px] flex-1" />
+
+          <div className="ml-auto md:ml-0 flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setSearchOpen((value) => !value)}
+              aria-label="Tìm kiếm"
+              aria-expanded={searchOpen}
+              className="md:hidden min-w-[44px] min-h-[44px] grid place-items-center rounded-full hover:bg-neutral-100"
+            >
+              <Search className="w-5 h-5" />
+            </button>
+            <AccountMenu />
+            {showCart && (
+              <Link
+                to="/cart"
+                aria-label={cartCount > 0 ? `Giỏ hàng, ${cartCount} sản phẩm` : 'Giỏ hàng'}
+                className="relative min-w-[44px] min-h-[44px] grid place-items-center rounded-full hover:bg-neutral-100"
+              >
+                <ShoppingBag className="w-5 h-5" />
+                {cartCount > 0 && (
+                  <span className="absolute right-0.5 top-1 grid h-[17px] min-w-[17px] place-items-center rounded-full bg-[#e60012] px-1 text-[11px] font-medium text-white">
+                    {cartCount > 99 ? '99+' : cartCount}
+                  </span>
+                )}
+              </Link>
+            )}
           </div>
         </div>
+
+        {searchOpen && (
+          <div className="md:hidden border-t border-neutral-200 px-4 py-2">
+            <HeaderSearch autoFocus onDone={() => setSearchOpen(false)} />
+          </div>
+        )}
       </header>
 
-      {/* Mobile Drawer */}
       {drawerOpen && (
         <div className="fixed inset-0 z-50 md:hidden flex">
           <div className="fixed inset-0 bg-black/40" onClick={() => setDrawerOpen(false)} />
           <div className="relative bg-white w-72 max-w-[80vw] h-full p-5 flex flex-col gap-2 z-10">
             <div className="flex items-center justify-between pb-4 border-b border-neutral-200">
-              <span className="font-bold text-lg">WELO</span>
+              <WeloLogo compact onClick={() => setDrawerOpen(false)} />
               <button onClick={() => setDrawerOpen(false)} aria-label="Đóng menu" className="min-w-[44px] min-h-[44px] grid place-items-center">
                 <X className="w-6 h-6" />
               </button>
             </div>
             <Link to="/" onClick={() => setDrawerOpen(false)} className="min-h-[44px] flex items-center font-medium">Trang chủ</Link>
-            <Link to="/products" onClick={() => setDrawerOpen(false)} className="min-h-[44px] flex items-center font-medium">Sản phẩm</Link>
-            <Link to="/vouchers" onClick={() => setDrawerOpen(false)} className="min-h-[44px] flex items-center font-medium">Voucher</Link>
-            <Link to="/admin/categories" onClick={() => setDrawerOpen(false)} className="min-h-[44px] flex items-center font-medium">Quản trị</Link>
+            {navItems.map((item) => (
+              <Link key={item.to} to={item.to} onClick={() => setDrawerOpen(false)} className="min-h-[44px] flex items-center font-medium">
+                {item.label}
+              </Link>
+            ))}
           </div>
         </div>
       )}

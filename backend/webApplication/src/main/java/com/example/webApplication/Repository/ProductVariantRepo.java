@@ -1,5 +1,7 @@
 package com.example.webApplication.Repository;
 
+import java.util.List;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -14,6 +16,21 @@ import com.example.webApplication.Entity.ProductVariant;
  * flushAutomatically: ghi cac thay doi dang cho xuong database truoc khi UPDATE.
  */
 public interface ProductVariantRepo extends JpaRepository<ProductVariant, Long> {
+
+    /** Cac size dang co o san pham dang ban (san pham da xoa mem bi @SQLRestriction loai). */
+    @Query("""
+        select distinct v.size from ProductVariant v
+        where v.product.isActive = true and v.size is not null and v.size <> ''
+        """)
+    List<String> findDistinctSizesOfActiveProducts();
+
+    /** Cac mau dang co o san pham dang ban. */
+    @Query("""
+        select distinct v.color from ProductVariant v
+        where v.product.isActive = true and v.color is not null and v.color <> ''
+        order by v.color
+        """)
+    List<String> findDistinctColorsOfActiveProducts();
 
     /** Kiem tra va tru trong CUNG mot cau lenh. Tra ve 0 neu khong du hang hoac khong co bien the. */
     @Modifying(flushAutomatically = true)

@@ -35,3 +35,7 @@ a {
   outline: 3px solid #2563eb;
   outline-offset: 2px;
 }
+/* Ô tìm kiếm trên header: viền của cả thanh (focus-within) thay cho vòng focus của ô nhập. */
+[role="search"] input:focus-visible {
+  outline: none;
+}
