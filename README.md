@@ -25,9 +25,25 @@ Single-shop fashion e-commerce web application built with **Spring Boot 4 (Java 
 ### 1. Database & Environment Variables
 
 1. Create a MySQL database (e.g., `welo_db`).
-2. Copy `backend/webApplication/.env.example` to `backend/webApplication/.env` and fill in your local credentials:
+2. Copy `backend/webApplication/.env.example` to `backend/webApplication/.env` and fill in your local values. **Spring Boot does not load `.env` automatically** when started with Maven. From the repository root, import the file into the current PowerShell process:
+
+   ```powershell
+   Get-Content 'backend\webApplication\.env' | ForEach-Object {
+     if ($_ -match '^\s*([^#=]+)=(.*)$') {
+       $name = $matches[1].Trim()
+       $value = $matches[2].Trim()
+       if ($value.StartsWith('"') -and $value.EndsWith('"')) {
+         $value = $value.Substring(1, $value.Length - 2)
+       }
+       Set-Item -Path "Env:$name" -Value $value
+     }
+   }
+   ```
+
+   Alternatively, configure the same variables in your IDE's run configuration. At minimum, local startup needs the datasource settings, `JWT_SECRET`, and OTP settings:
    - `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`
    - `JWT_SECRET` (Base64-encoded secret)
+   - `VERIFICATION_CODE_LENGTH`, `VERIFICATION_CODE_EXPIRATION_MIN`, `VERIFICATION_RESEND_COOLDOWN_MINUTES`, `ALPHANUMERIC_CHARACTERS`
    - `REFRESH_COOKIE_SECURE=false` (for local HTTP; set `true` on HTTPS)
    - `APP_MAIL_PROVIDER=smtp`, `MAIL_FROM`, `MAIL_APP_PASSWORD` (Gmail App Password for local OTP delivery)
    - `APP_STORAGE_PROVIDER=local`, `APP_UPLOAD_DIR=uploads` (or `supabase` with `SUPABASE_*` vars)
@@ -64,7 +80,7 @@ Vite runs on `http://localhost:5173` and proxies `/api` to `http://localhost:808
 ## Live Deployment & Demo Accounts (`demo` profile + `app.demo.enabled=true`)
 
 - **Public URL:** https://welo-frontend-production.up.railway.app/
-- Password is required via `APP_DEMO_SEED_PASSWORD` (`app.demo.seed-password`); no default password is committed.
+- All three demo accounts use the password set in `APP_DEMO_SEED_PASSWORD` (`app.demo.seed-password`). No default password is committed; give the evaluator the configured value through a private channel, not in this repository.
 
 | Role       | Email              | Notes                                |
 | ---------- | ------------------ | ------------------------------------ |
@@ -84,7 +100,7 @@ docker compose up --build
 
 Frontend is available at `http://localhost:3000` (proxies `/api` to `backend:8080`).
 
-### 4-Instance Cloud Deployment (No Credit Card: Railway + Supabase Storage)
+### Railway + Supabase deployment
 
 1. **Database (Railway MySQL 8):** Add a MySQL service in your Railway project.
 2. **Storage Bucket (Supabase Storage):** Create a public bucket named `product-images` in Supabase.
@@ -99,6 +115,8 @@ Frontend is available at `http://localhost:3000` (proxies `/api` to `backend:808
 
 Health check endpoint: `GET /api/health` → `{"status":"UP","database":"UP","storage":"UP"}` (or `503` when the database or storage probe fails).
 
+Scheduled cleanup runs inside the backend through Spring `@Scheduled`, by default daily at 03:00 UTC (`app.cleanup.cron`). It currently removes expired OTP and refresh-token records; it does not clean abandoned carts or orphaned images. Keep one backend replica unless cleanup scheduling and the in-memory login rate limiter are made safe for multiple replicas.
+
 ---
 
 ## Documentation
@@ -106,9 +124,17 @@ Health check endpoint: `GET /api/health` → `{"status":"UP","database":"UP","st
 - [Mandatory Requirements (`docs/rule.md`)](docs/rule.md)
 - [Project Proposal (`docs/proposal.md`)](docs/proposal.md)
 - [Codebase Guide (`docs/codebase.md`)](docs/codebase.md)
-- [ER Diagram (`docs/er-diagram.md`)](docs/er-diagram.md)
+- [ER Diagram source (`docs/er-diagram.md`)](docs/er-diagram.md) · [Rendered ER diagram (`docs/er-diagram.svg`)](docs/er-diagram.svg)
 - [OpenAPI 3.0.3 Spec (`docs/api/openapi.yaml`)](docs/api/openapi.yaml)
 - [Postman Collection (`docs/api/welo-postman-collection.json`)](docs/api/welo-postman-collection.json)
+
+### Handoff status
+
+- **DL-2:** Mermaid source and rendered SVG are included.
+- **DL-3:** OpenAPI YAML and Postman collection are included; keep them synchronized with the live routes.
+- **DL-4:** The 25–30 page technical report is still pending the required report outline from the instructor.
+- **DL-5:** Public Railway URL and demo account emails are listed above. Share the configured demo password privately.
+- **TR-B1 gap:** the current API routes use `/api/...`; `rule.md` requires a versioned `/api/v1/...` strategy. Do not treat this as satisfied until the runtime routes and API clients are migrated or the requirement is formally waived.
 
 ## Scope & Known Limitations
 
