@@ -199,25 +199,13 @@ export function ProductListPage() {
         })}
       </div>
 
-      <div className="lg:grid lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-8">
-        <aside className="hidden lg:block lg:sticky lg:top-24 lg:self-start" aria-label="Bộ lọc">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-base font-bold">Bộ lọc</h2>
-            {activeCount > 0 && (
-              <button type="button" onClick={resetAll} className="min-h-[40px] text-neutral-600 underline">
-                <span className="text-sm">Xóa hết</span>
-              </button>
-            )}
-          </div>
-          {filterFields}
-        </aside>
-
+      <div>
         <section aria-label="Kết quả">
-          <div className="mb-3 flex items-center justify-between gap-3">
+          <div className="mb-3 flex items-center justify-between gap-3 md:justify-end">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className="flex min-h-[44px] items-center gap-2 border border-neutral-300 bg-white px-4 lg:hidden"
+              className="flex min-h-[44px] items-center gap-2 border border-neutral-300 bg-white px-4 hover:border-neutral-500"
             >
               <SlidersHorizontal className="h-4 w-4" aria-hidden />
               <span className="text-sm font-medium">Bộ lọc</span>
@@ -227,7 +215,7 @@ export function ProductListPage() {
                 </span>
               )}
             </button>
-            <div className="ml-auto flex items-center gap-2">
+            <div className="flex items-center gap-2">
               <label htmlFor="sort" className="hidden text-sm text-neutral-600 sm:block">Sắp xếp</label>
               <select
                 id="sort"
@@ -272,7 +260,7 @@ export function ProductListPage() {
           )}
 
           {!error && firstLoad && (
-            <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
               <ProductSkeletons count={8} />
             </div>
           )}
@@ -288,7 +276,7 @@ export function ProductListPage() {
 
           {!error && !firstLoad && products.length > 0 && (
             <>
-              <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
                 {products.map((product) => (
                   <ProductCard key={product.id} product={product} />
                 ))}

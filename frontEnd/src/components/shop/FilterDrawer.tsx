@@ -9,7 +9,7 @@ type FilterDrawerProps = {
   children: React.ReactNode;
 };
 
-/** Ngăn kéo bộ lọc trượt từ dưới lên trên mobile. */
+/** Bộ lọc ẩn mặc định: mobile là ngăn kéo từ dưới lên, desktop là bảng trượt bên phải. */
 export function FilterDrawer({ open, onClose, onReset, resultText, children }: FilterDrawerProps) {
   useEffect(() => {
     if (!open) return;
@@ -28,9 +28,9 @@ export function FilterDrawer({ open, onClose, onReset, resultText, children }: F
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end lg:hidden" role="dialog" aria-modal="true" aria-label="Bộ lọc">
+    <div className="fixed inset-0 z-50 flex items-end md:items-stretch md:justify-end" role="dialog" aria-modal="true" aria-label="Bộ lọc">
       <div className="absolute inset-0 bg-black/40" onClick={onClose} />
-      <div className="relative flex max-h-[88vh] w-full flex-col rounded-t-2xl bg-white">
+      <div className="relative flex max-h-[88vh] w-full flex-col rounded-t-2xl bg-white md:h-full md:max-h-none md:w-[420px] md:rounded-none">
         <div className="flex items-center justify-between border-b border-neutral-200 px-4 py-2">
           <h2 className="text-base font-bold">Bộ lọc</h2>
           <button type="button" onClick={onClose} aria-label="Đóng bộ lọc" className="grid min-h-[44px] min-w-[44px] place-items-center">
