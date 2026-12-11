@@ -56,7 +56,7 @@ public class LoginRateLimiter {
                         ? windowSeconds
                         : Math.max(1L, Duration.between(now, oldest.plusSeconds(windowSeconds)).getSeconds());
                     throw new TooManyRequestsException(
-                        "Too many failed login attempts. Please try again later.",
+                        "Quá lượt sai, thử lại sau",
                         retryAfter
                     );
                 }

@@ -1,17 +1,17 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
-import axiosClient from '../api/axiosClient';
-import { getApiErrorMessage } from '../api/errorUtils';
+import { useEffect, useRef, useState, type SyntheticEvent } from "react";
+import { useNavigate } from "react-router-dom";
+import axiosClient from "../api/axiosClient";
+import { getApiErrorMessage } from "../api/errorUtils";
 import {
   normalizePhone,
   validateFullNameField,
   validateNewPasswordField,
   validatePhoneField,
-} from '../api/validators';
-import { useAuth } from '../auth/AuthContext';
-import { Badge, Toast } from '../components/ui/Feedback';
-import { Button } from '../components/ui/Button';
-import { Input } from '../components/ui/FormControls';
+} from "../api/validators";
+import { useAuth } from "../auth/AuthContext";
+import { Badge, Toast } from "../components/ui/Feedback";
+import { Button } from "../components/ui/Button";
+import { Input } from "../components/ui/FormControls";
 
 export function ProfilePage() {
   const { user, refreshUser, logout } = useAuth();
@@ -19,15 +19,18 @@ export function ProfilePage() {
 
   const [fullNameDraft, setFullNameDraft] = useState<string | null>(null);
   const [phoneDraft, setPhoneDraft] = useState<string | null>(null);
-  const fullName = fullNameDraft ?? user?.fullName ?? '';
-  const phone = phoneDraft ?? user?.phone ?? '';
-  const [profileErrors, setProfileErrors] = useState<{ fullName?: string; phone?: string }>({});
+  const fullName = fullNameDraft ?? user?.fullName ?? "";
+  const phone = phoneDraft ?? user?.phone ?? "";
+  const [profileErrors, setProfileErrors] = useState<{
+    fullName?: string;
+    phone?: string;
+  }>({});
   const [profileError, setProfileError] = useState<string | null>(null);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
 
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
   const [pwdErrors, setPwdErrors] = useState<{
     currentPassword?: string;
     newPassword?: string;
@@ -39,11 +42,14 @@ export function ProfilePage() {
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
-  useEffect(() => () => {
-    if (toastTimerRef.current !== null) {
-      window.clearTimeout(toastTimerRef.current);
-    }
-  }, []);
+  useEffect(
+    () => () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    },
+    [],
+  );
 
   const showToast = (msg: string) => {
     if (toastTimerRef.current !== null) {
@@ -56,7 +62,7 @@ export function ProfilePage() {
     }, 3000);
   };
 
-  const handleSaveProfile = async (e: FormEvent) => {
+  const handleSaveProfile = async (e: SyntheticEvent) => {
     e.preventDefault();
     setProfileError(null);
 
@@ -67,16 +73,16 @@ export function ProfilePage() {
 
     setIsSavingProfile(true);
     try {
-      await axiosClient.patch('/user/me', {
+      await axiosClient.patch("/user/me", {
         fullName: fullName.trim() || null,
         phone: normalizePhone(phone),
       });
       await refreshUser();
       setFullNameDraft(null);
       setPhoneDraft(null);
-      showToast('Đã cập nhật hồ sơ cá nhân.');
+      showToast("Đã cập nhật hồ sơ cá nhân.");
     } catch (error) {
-      setProfileError(getApiErrorMessage(error, 'Không thể cập nhật hồ sơ.'));
+      setProfileError(getApiErrorMessage(error, "Không thể cập nhật hồ sơ."));
     } finally {
       setIsSavingProfile(false);
     }
@@ -84,16 +90,20 @@ export function ProfilePage() {
 
   const validatePasswordFields = () => {
     const next: typeof pwdErrors = {};
-    if (!currentPassword) next.currentPassword = 'Vui lòng nhập mật khẩu hiện tại.';
+    if (!currentPassword)
+      next.currentPassword = "Vui lòng nhập mật khẩu hiện tại.";
     const newPwdErr = validateNewPasswordField(newPassword);
     if (newPwdErr) next.newPassword = newPwdErr;
-    else if (newPassword === currentPassword) next.newPassword = 'Mật khẩu mới phải khác mật khẩu hiện tại.';
-    if (!confirmNewPassword) next.confirmNewPassword = 'Vui lòng xác nhận mật khẩu mới.';
-    else if (confirmNewPassword !== newPassword) next.confirmNewPassword = 'Mật khẩu xác nhận không khớp.';
+    else if (newPassword === currentPassword)
+      next.newPassword = "Mật khẩu mới phải khác mật khẩu hiện tại.";
+    if (!confirmNewPassword)
+      next.confirmNewPassword = "Vui lòng xác nhận mật khẩu mới.";
+    else if (confirmNewPassword !== newPassword)
+      next.confirmNewPassword = "Mật khẩu xác nhận không khớp.";
     return next;
   };
 
-  const handleChangePassword = async (e: FormEvent) => {
+  const handleChangePassword = async (e: SyntheticEvent) => {
     e.preventDefault();
     setPwdError(null);
 
@@ -103,7 +113,7 @@ export function ProfilePage() {
 
     setIsChangingPwd(true);
     try {
-      await axiosClient.post('/user/me/change-password', {
+      await axiosClient.post("/user/me/change-password", {
         currentPassword,
         newPassword,
         confirmNewPassword,
@@ -114,20 +124,18 @@ export function ProfilePage() {
       } catch {
         // AuthProvider clears local access token and user state in finally.
       }
-      navigate('/login', {
+      navigate("/login", {
         replace: true,
-        state: { message: 'Đổi mật khẩu thành công. Tất cả phiên đăng nhập đã kết thúc, vui lòng đăng nhập lại.' },
+        state: {
+          message:
+            "Đổi mật khẩu thành công. Tất cả phiên đăng nhập đã kết thúc, vui lòng đăng nhập lại.",
+        },
       });
     } catch (error) {
-      setPwdError(getApiErrorMessage(error, 'Không thể đổi mật khẩu.'));
+      setPwdError(getApiErrorMessage(error, "Không thể đổi mật khẩu."));
     } finally {
       setIsChangingPwd(false);
     }
-  };
-
-  const handleLogout = async () => {
-    await logout();
-    navigate('/login', { replace: true });
   };
 
   if (!user) return null;
@@ -141,21 +149,26 @@ export function ProfilePage() {
         </div>
         <div className="flex items-center gap-2">
           <Badge color="gray">{user.role}</Badge>
-          <Badge color={user.accountStatus === 'ACTIVE' ? 'green' : 'red'}>{user.accountStatus}</Badge>
-          <Button variant="secondary" onClick={() => void handleLogout()}>
-            Đăng xuất
-          </Button>
         </div>
       </div>
 
       <section className="border border-neutral-200 bg-white p-6">
-        <h2 className="text-lg font-semibold text-neutral-900">Thông tin tài khoản</h2>
+        <h2 className="text-lg font-semibold text-neutral-900">
+          Thông tin tài khoản
+        </h2>
         {profileError && (
-          <div role="alert" className="mt-3 border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          <div
+            role="alert"
+            className="mt-3 border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+          >
             {profileError}
           </div>
         )}
-        <form onSubmit={handleSaveProfile} noValidate className="mt-4 space-y-4">
+        <form
+          onSubmit={handleSaveProfile}
+          noValidate
+          className="mt-4 space-y-4"
+        >
           <Input label="Email" value={user.email} disabled />
           <Input
             label="Họ và tên"
@@ -164,9 +177,18 @@ export function ProfilePage() {
             onChange={(e) => {
               const val = e.target.value;
               setFullNameDraft(val);
-              if (profileErrors.fullName) setProfileErrors((p) => ({ ...p, fullName: validateFullNameField(val) }));
+              if (profileErrors.fullName)
+                setProfileErrors((p) => ({
+                  ...p,
+                  fullName: validateFullNameField(val),
+                }));
             }}
-            onBlur={() => setProfileErrors((p) => ({ ...p, fullName: validateFullNameField(fullName) }))}
+            onBlur={() =>
+              setProfileErrors((p) => ({
+                ...p,
+                fullName: validateFullNameField(fullName),
+              }))
+            }
             error={profileErrors.fullName}
             disabled={isSavingProfile}
           />
@@ -177,9 +199,18 @@ export function ProfilePage() {
             onChange={(e) => {
               const val = e.target.value;
               setPhoneDraft(val);
-              if (profileErrors.phone) setProfileErrors((p) => ({ ...p, phone: validatePhoneField(val) }));
+              if (profileErrors.phone)
+                setProfileErrors((p) => ({
+                  ...p,
+                  phone: validatePhoneField(val),
+                }));
             }}
-            onBlur={() => setProfileErrors((p) => ({ ...p, phone: validatePhoneField(phone) }))}
+            onBlur={() =>
+              setProfileErrors((p) => ({
+                ...p,
+                phone: validatePhoneField(phone),
+              }))
+            }
             error={profileErrors.phone}
             disabled={isSavingProfile}
           />
@@ -194,14 +225,22 @@ export function ProfilePage() {
       <section className="border-2 border-red-500 bg-white p-6">
         <h2 className="text-lg font-semibold text-neutral-900">Đổi mật khẩu</h2>
         <p className="mt-1 text-xs text-neutral-500">
-          Sau khi đổi mật khẩu, tất cả phiên đăng nhập (bao gồm phiên hiện tại) sẽ kết thúc để bảo mật.
+          Sau khi đổi mật khẩu, tất cả phiên đăng nhập (bao gồm phiên hiện tại)
+          sẽ kết thúc để bảo mật.
         </p>
         {pwdError && (
-          <div role="alert" className="mt-3 border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          <div
+            role="alert"
+            className="mt-3 border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+          >
             {pwdError}
           </div>
         )}
-        <form onSubmit={handleChangePassword} noValidate className="mt-4 space-y-4">
+        <form
+          onSubmit={handleChangePassword}
+          noValidate
+          className="mt-4 space-y-4"
+        >
           <Input
             label="Mật khẩu hiện tại"
             type="password"
