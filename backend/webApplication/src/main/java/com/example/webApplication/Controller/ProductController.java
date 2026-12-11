@@ -101,7 +101,7 @@ public class ProductController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN','STAFF')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ProductResponse> create(
             @RequestBody(required = false) ProductRequest request,
             Authentication authentication) {
@@ -110,7 +110,7 @@ public class ProductController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN','STAFF')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ProductResponse> update(
             @PathVariable Long id,
             @RequestBody(required = false) ProductRequest request) {
@@ -118,7 +118,7 @@ public class ProductController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN','STAFF')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> softDelete(
             @PathVariable Long id,
             Authentication authentication) {
@@ -127,7 +127,7 @@ public class ProductController {
     }
 
     @PostMapping("/{id}/restore")
-    @PreAuthorize("hasAnyRole('ADMIN','STAFF')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> restore(@PathVariable Long id) {
         productService.restore(id);
         return ResponseEntity.noContent().build();

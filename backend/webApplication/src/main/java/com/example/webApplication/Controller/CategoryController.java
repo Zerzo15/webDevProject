@@ -79,7 +79,7 @@ public class CategoryController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN','STAFF')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<CategoryResponse> create(
             @RequestBody(required = false) CategoryRequest request,
             Authentication authentication) {
@@ -88,7 +88,7 @@ public class CategoryController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN','STAFF')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<CategoryResponse> update(
             @PathVariable Long id,
             @RequestBody(required = false) CategoryRequest request) {
@@ -96,7 +96,7 @@ public class CategoryController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN','STAFF')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> softDelete(
             @PathVariable Long id,
             Authentication authentication) {
@@ -105,7 +105,7 @@ public class CategoryController {
     }
 
     @PostMapping("/{id}/restore")
-    @PreAuthorize("hasAnyRole('ADMIN','STAFF')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> restore(@PathVariable Long id) {
         categoryService.restore(id);
         return ResponseEntity.noContent().build();
