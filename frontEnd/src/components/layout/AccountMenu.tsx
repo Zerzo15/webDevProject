@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { LayoutDashboard, LogIn, LogOut, Ticket, User, UserPlus } from 'lucide-react';
+import { ClipboardList, LayoutDashboard, LogIn, LogOut, Ticket, User, UserPlus } from 'lucide-react';
 
 import { useAuth } from '../../auth/AuthContext';
 
@@ -66,10 +66,16 @@ export function AccountMenu() {
             <>
               <Link role="menuitem" to="/profile" onClick={close} className={itemClass}><User className="h-4 w-4" />Hồ sơ cá nhân</Link>
               {user.role === 'CUSTOMER' && (
-                <Link role="menuitem" to="/vouchers" onClick={close} className={itemClass}><Ticket className="h-4 w-4" />Voucher của tôi</Link>
+                <>
+                  <Link role="menuitem" to="/orders" onClick={close} className={itemClass}><ClipboardList className="h-4 w-4" />Đơn hàng của tôi</Link>
+                  <Link role="menuitem" to="/vouchers" onClick={close} className={itemClass}><Ticket className="h-4 w-4" />Voucher của tôi</Link>
+                </>
+              )}
+              {user.role === 'STAFF' && (
+                <Link role="menuitem" to="/staff/orders" onClick={close} className={itemClass}><LayoutDashboard className="h-4 w-4" />Xử lý đơn hàng</Link>
               )}
               {user.role === 'ADMIN' && (
-                <Link role="menuitem" to="/admin/categories" onClick={close} className={itemClass}><LayoutDashboard className="h-4 w-4" />Quản trị</Link>
+                <Link role="menuitem" to="/admin/products" onClick={close} className={itemClass}><LayoutDashboard className="h-4 w-4" />Quản trị</Link>
               )}
               <button role="menuitem" type="button" onClick={() => void handleLogout()} className={`${itemClass} border-t border-neutral-200`}>
                 <LogOut className="h-4 w-4" />Đăng xuất
