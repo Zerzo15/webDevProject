@@ -59,18 +59,30 @@ function parseSort(value: string): { field: string; direction: 'asc' | 'desc' } 
 export function ProductListPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const categoryFromUrl = searchParams.get('categoryId') ?? '';
+  const keywordFromUrl = searchParams.get('keyword') ?? '';
 
   const [filters, setFilters] = useState<FilterValues>({
     ...EMPTY_FILTERS,
     categoryId: categoryFromUrl,
+    keyword: keywordFromUrl,
   });
   const [appliedFilters, setAppliedFilters] = useState<FilterValues>({
     ...EMPTY_FILTERS,
     categoryId: categoryFromUrl,
+    keyword: keywordFromUrl,
   });
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(20);
   const [sortValue, setSortValue] = useState('createdAt,desc');
+
+  // Tìm từ header khi đang ở trang này: URL đổi thì cập nhật từ khóa ngay trong lúc render.
+  const [prevKeyword, setPrevKeyword] = useState(keywordFromUrl);
+  if (prevKeyword !== keywordFromUrl) {
+    setPrevKeyword(keywordFromUrl);
+    setFilters((current) => ({ ...current, keyword: keywordFromUrl }));
+    setAppliedFilters((current) => ({ ...current, keyword: keywordFromUrl }));
+    setPage(0);
+  }
 
   const [products, setProducts] = useState<Product[]>([]);
   const [totalElements, setTotalElements] = useState(0);
@@ -152,6 +164,8 @@ export function ProductListPage() {
     const next = new URLSearchParams(searchParams);
     if (filters.categoryId) next.set('categoryId', filters.categoryId);
     else next.delete('categoryId');
+    if (filters.keyword.trim()) next.set('keyword', filters.keyword.trim());
+    else next.delete('keyword');
     setSearchParams(next, { replace: true });
   }, [filters, searchParams, setSearchParams]);
 
@@ -161,6 +175,7 @@ export function ProductListPage() {
     setPage(0);
     const next = new URLSearchParams(searchParams);
     next.delete('categoryId');
+    next.delete('keyword');
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
 
