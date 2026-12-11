@@ -23,7 +23,9 @@ import com.example.webApplication.Dto.PageResponse;
 import com.example.webApplication.Dto.ProductFilter;
 import com.example.webApplication.Dto.ProductRequest;
 import com.example.webApplication.Dto.ProductResponse;
+import com.example.webApplication.Dto.FilterOptionsResponse;
 import com.example.webApplication.Service.CatalogQueryService;
+import com.example.webApplication.Service.ProductFilterOptionsService;
 import com.example.webApplication.Service.ProductService;
 import com.example.webApplication.Utility.CatalogAccess;
 import com.example.webApplication.Utility.PaginationUtils;
@@ -40,12 +42,21 @@ public class ProductController {
 
     private final ProductService productService;
     private final CatalogQueryService catalogQueryService;
+    private final ProductFilterOptionsService filterOptionsService;
 
     public ProductController(
             ProductService productService,
-            CatalogQueryService catalogQueryService) {
+            CatalogQueryService catalogQueryService,
+            ProductFilterOptionsService filterOptionsService) {
         this.productService = productService;
         this.catalogQueryService = catalogQueryService;
+        this.filterOptionsService = filterOptionsService;
+    }
+
+    /** Size, mau va khoang gia co that cua san pham dang ban, cho bo loc o trang cua hang. */
+    @GetMapping("/filter-options")
+    public ResponseEntity<FilterOptionsResponse> filterOptions() {
+        return ResponseEntity.ok(filterOptionsService.get());
     }
 
     @GetMapping
@@ -90,7 +101,7 @@ public class ProductController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN','STAFF')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ProductResponse> create(
             @RequestBody(required = false) ProductRequest request,
             Authentication authentication) {
@@ -99,7 +110,7 @@ public class ProductController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN','STAFF')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ProductResponse> update(
             @PathVariable Long id,
             @RequestBody(required = false) ProductRequest request) {
@@ -107,7 +118,7 @@ public class ProductController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN','STAFF')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> softDelete(
             @PathVariable Long id,
             Authentication authentication) {
@@ -116,7 +127,7 @@ public class ProductController {
     }
 
     @PostMapping("/{id}/restore")
-    @PreAuthorize("hasAnyRole('ADMIN','STAFF')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> restore(@PathVariable Long id) {
         productService.restore(id);
         return ResponseEntity.noContent().build();

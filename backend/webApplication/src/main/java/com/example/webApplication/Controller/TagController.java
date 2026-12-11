@@ -34,7 +34,7 @@ public class TagController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN','STAFF')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<TagResponse> create(
             @RequestBody(required = false) TagRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(tagService.create(request));

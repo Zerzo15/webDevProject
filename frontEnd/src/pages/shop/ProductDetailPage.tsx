@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
 import { listProductImages, readApiError, type Product, type ProductImage } from '../../api/catalog';
 import { addToCart } from '../../api/storefront';
@@ -17,6 +17,7 @@ const priceFormatter = new Intl.NumberFormat('vi-VN', {
 export function ProductDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
   const productId = Number(id);
   const invalidId = !Number.isFinite(productId);
@@ -89,10 +90,13 @@ export function ProductDetailPage() {
     window.setTimeout(() => setToast(null), 2500);
   };
 
+  /** Chưa đăng nhập: sang trang đăng nhập, xong quay lại đúng sản phẩm này. */
+  const goToLogin = () => navigate('/login', { state: { from: location } });
+
   const handleAddToCart = async () => {
     if (!selectedVariant) return;
     if (!user) {
-      navigate('/login');
+      goToLogin();
       return;
     }
     if (!isCustomer) return;
@@ -250,7 +254,7 @@ export function ProductDetailPage() {
             </Button>
           )}
           {!user && (
-            <Button className="w-full md:w-auto" variant="secondary" onClick={() => navigate('/login')}>
+            <Button className="w-full md:w-auto" variant="secondary" onClick={goToLogin}>
               Đăng nhập để mua
             </Button>
           )}

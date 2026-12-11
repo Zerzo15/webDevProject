@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { AppShell } from './components/layout/AppShell';
-import { AdminLayout } from './components/layout/AdminLayout';
+import { WorkspaceLayout } from './components/layout/WorkspaceLayout';
 import { AuthProvider } from './auth/AuthProvider';
 import { RequireAuth } from './auth/RequireAuth';
 import { Button } from './components/ui/Button';
@@ -14,6 +14,11 @@ import { NotFoundPage } from './pages/NotFoundPage';
 import { VouchersPage } from './pages/VouchersPage';
 import { CheckoutPage } from './pages/CheckoutPage';
 import { CartPage } from './pages/CartPage';
+import { MyOrdersPage } from './pages/MyOrdersPage';
+import { OrderDetailPage } from './pages/OrderDetailPage';
+import { StaffOrdersPage } from './pages/staff/StaffOrdersPage';
+import { StaffOrderDetailPage } from './pages/staff/StaffOrderDetailPage';
+import { StaffInventoryPage } from './pages/staff/StaffInventoryPage';
 import { CategoriesPage } from './pages/admin/CategoriesPage';
 import { ProductsPage } from './pages/admin/ProductsPage';
 import { ProfilePage } from './pages/ProfilePage';
@@ -82,16 +87,21 @@ export default function App() {
                   <Route path="/cart" element={<CartPage />} />
                   <Route path="/vouchers" element={<VouchersPage />} />
                   <Route path="/checkout" element={<CheckoutPage />} />
+                  <Route path="/orders" element={<MyOrdersPage />} />
+                  <Route path="/orders/:id" element={<OrderDetailPage />} />
                 </Route>
                 <Route path="/profile" element={<ProfilePage />} />
-                <Route element={<RequireAuth allowedRoles={['ADMIN', 'STAFF']} />}>
-                  <Route path="/admin" element={<AdminLayout />}>
-                    <Route path="categories" element={<CategoriesPage />} />
-                    <Route path="products" element={<ProductsPage />} />
-                    <Route path="users" element={<AdminUsersPage />} />
-                    <Route element={<RequireAuth allowedRoles={['ADMIN']} />}>
-                      <Route path="vouchers" element={<AdminVouchersPage />} />
-                    </Route>
+                <Route element={<WorkspaceLayout />}>
+                  <Route element={<RequireAuth allowedRoles={['ADMIN', 'STAFF']} />}>
+                    <Route path="/staff/orders" element={<StaffOrdersPage />} />
+                    <Route path="/staff/orders/:id" element={<StaffOrderDetailPage />} />
+                    <Route path="/staff/inventory" element={<StaffInventoryPage />} />
+                  </Route>
+                  <Route element={<RequireAuth allowedRoles={['ADMIN']} />}>
+                    <Route path="/admin/categories" element={<CategoriesPage />} />
+                    <Route path="/admin/products" element={<ProductsPage />} />
+                    <Route path="/admin/users" element={<AdminUsersPage />} />
+                    <Route path="/admin/vouchers" element={<AdminVouchersPage />} />
                   </Route>
                 </Route>
               </Route>

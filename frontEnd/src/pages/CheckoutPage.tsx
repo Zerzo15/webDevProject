@@ -2,13 +2,16 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom';
 
 import { getApiErrorCode } from '../api/errorUtils';
-import { newIdempotencyKey, placeOrder, type PlacedOrder } from '../api/orderApi';
+import {
+  getPaymentMethods, newIdempotencyKey, placeOrder, type PaymentMethod, type PlacedOrder,
+} from '../api/orderApi';
 import { normalizePhone } from '../api/validators';
 import {
   getMyVouchers, previewCheckout, serverMessage,
   type CheckoutPreview, type VoucherCardData,
 } from '../api/voucherApi';
 import { useAuth } from '../auth/AuthContext';
+import { BankTransferPanel } from '../components/order/BankTransferPanel';
 import { Button } from '../components/ui/Button';
 import { Spinner } from '../components/ui/Feedback';
 import { Input, Textarea } from '../components/ui/FormControls';
@@ -50,7 +53,7 @@ function validate(shipping: Shipping): FieldErrors {
   return errors;
 }
 
-/** Xem trước đơn, chọn voucher và đặt hàng COD. */
+/** Xem trước đơn, chọn voucher, chọn cách thanh toán và đặt hàng. */
 export function CheckoutPage() {
   const { user } = useAuth();
   const [preview, setPreview] = useState<CheckoutPreview | null>(null);
@@ -66,6 +69,8 @@ export function CheckoutPage() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [placing, setPlacing] = useState(false);
   const [placed, setPlaced] = useState<PlacedOrder | null>(null);
+  const [methods, setMethods] = useState<PaymentMethod[]>(['COD']);
+  const [method, setMethod] = useState<PaymentMethod>('COD');
   // Một lần vào trang là một lần mua: bấm lại sau khi rớt mạng vẫn dùng key cũ
   const [idempotencyKey] = useState(newIdempotencyKey);
   // Chặn cú bấm thứ hai đến trước khi nút kịp bị khóa
@@ -84,6 +89,8 @@ export function CheckoutPage() {
       .catch((cause) => setError(explain(cause)))
       .finally(() => setBusy(false));
     void loadVouchers();
+    // Lỗi thì chỉ còn COD
+    getPaymentMethods().then(setMethods).catch(() => undefined);
   }, [loadVouchers]);
 
   const select = async (voucherId: number | null) => {
@@ -130,6 +137,7 @@ export function CheckoutPage() {
         note: shipping.note.trim() || null,
         voucherId: preview.voucherId,
         expectedTotal: preview.total,
+        paymentMethod: method,
       }, idempotencyKey));
     } catch (cause) {
       setError(explain(cause, 'Chưa đặt được hàng. Hãy thử lại.'));
@@ -153,16 +161,26 @@ export function CheckoutPage() {
   });
 
   if (placed) {
+    const transfer = placed.paymentMethod === 'BANK_TRANSFER';
     return (
       <div className="mx-auto max-w-2xl space-y-4 p-4 sm:p-6">
-        <h1 className="text-2xl font-bold">Đặt hàng thành công</h1>
+        <h1 className="text-2xl font-bold">{transfer ? 'Thanh toán chuyển khoản' : 'Đặt hàng thành công'}</h1>
         <p>Mã đơn của bạn là <strong>#{placed.id}</strong>.</p>
-        <p className="text-sm text-neutral-600">
-          Thanh toán {money(placed.total)} khi nhận hàng. Giao đến {placed.recipientName}, {placed.address}.
-        </p>
-        <Link to="/products" className="inline-flex min-h-[44px] items-center underline">
-          Tiếp tục mua sắm
-        </Link>
+        {transfer ? (
+          <BankTransferPanel orderId={placed.id} />
+        ) : (
+          <p className="text-sm text-neutral-600">
+            Thanh toán {money(placed.total)} khi nhận hàng. Giao đến {placed.recipientName}, {placed.address}.
+          </p>
+        )}
+        <div className="flex flex-wrap gap-x-6">
+          <Link to={`/orders/${placed.id}`} className="inline-flex min-h-[44px] items-center underline">
+            Xem đơn hàng
+          </Link>
+          <Link to="/products" className="inline-flex min-h-[44px] items-center underline">
+            Tiếp tục mua sắm
+          </Link>
+        </div>
       </div>
     );
   }
@@ -206,10 +224,33 @@ export function CheckoutPage() {
             <Input {...field('phone')} type="tel" autoComplete="tel" />
             <Textarea {...field('address')} maxLength={500} autoComplete="street-address" />
             <Textarea {...field('note')} maxLength={500} />
+            {methods.length > 1 && (
+              <fieldset className="space-y-2">
+                <legend className="text-lg font-bold">Cách thanh toán</legend>
+                {methods.map((value) => (
+                  <label
+                    key={value}
+                    className={`flex min-h-[44px] cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm ${
+                      method === value ? 'border-neutral-900' : 'border-neutral-300'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="paymentMethod"
+                      value={value}
+                      checked={method === value}
+                      disabled={placing}
+                      onChange={() => setMethod(value)}
+                    />
+                    {value === 'COD' ? 'Thanh toán khi nhận hàng (COD)' : 'Chuyển khoản ngân hàng (quét mã QR)'}
+                  </label>
+                ))}
+              </fieldset>
+            )}
             {/* Đặt cạnh nút: khách đang ở cuối trang vẫn thấy vì sao đơn bị từ chối */}
             {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
             <Button type="submit" className="w-full" disabled={busy || placing}>
-              {placing ? 'Đang đặt hàng…' : `Đặt hàng (${money(preview.total)})`}
+              {placing ? 'Đang đặt hàng…' : method === 'BANK_TRANSFER' ? `Đặt hàng và lấy mã QR (${money(preview.total)})` : `Đặt hàng (${money(preview.total)})`}
             </Button>
           </form>
         </>

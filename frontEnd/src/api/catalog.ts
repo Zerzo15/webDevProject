@@ -245,6 +245,19 @@ export async function listProducts(query: ProductListQuery): Promise<PageRespons
   return data;
 }
 
+export type FilterOptions = {
+  sizes: string[];
+  colors: string[];
+  minPrice: number | null;
+  maxPrice: number | null;
+};
+
+/** Size, màu và khoảng giá có thật của sản phẩm đang bán, để dựng nút lọc. */
+export async function getFilterOptions(): Promise<FilterOptions> {
+  const { data } = await axiosClient.get<FilterOptions>('/products/filter-options');
+  return data;
+}
+
 export async function createProduct(payload: ProductPayload): Promise<Product> {
   const { data } = await axiosClient.post<Product>('/products', payload);
   return data;

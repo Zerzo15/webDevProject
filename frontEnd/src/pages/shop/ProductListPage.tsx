@@ -1,92 +1,93 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
+import { SlidersHorizontal, X } from 'lucide-react';
 
 import {
+  getFilterOptions,
   listCategories,
   listProducts,
   listTags,
   readApiError,
   type Category,
+  type FilterOptions,
   type Product,
   type Tag,
 } from '../../api/catalog';
+import { FilterDrawer } from '../../components/shop/FilterDrawer';
+import { FilterFields } from '../../components/shop/FilterControls';
 import { ProductCard } from '../../components/shop/ProductCard';
 import { Button } from '../../components/ui/Button';
 import { EmptyState, Skeleton } from '../../components/ui/Feedback';
-import { FilterPanel } from '../../components/ui/FilterPanel';
-import { Input, Select } from '../../components/ui/FormControls';
+import {
+  SORT_OPTIONS,
+  countActiveFilters,
+  moneyShort,
+  parseSort,
+  readFilters,
+  writeFilters,
+  type ProductFilters,
+} from './productFilters';
 
-type FilterValues = {
-  keyword: string;
-  categoryId: string;
-  minPrice: string;
-  maxPrice: string;
-  tagId: string;
-  inStock: string;
-  variantSize: string;
-  color: string;
-};
+/** Backend chỉ nhận 10, 20, 50 hoặc 100. */
+const PAGE_SIZE = 20;
 
-const EMPTY_FILTERS: FilterValues = {
-  keyword: '',
-  categoryId: '',
-  minPrice: '',
-  maxPrice: '',
-  tagId: '',
-  inStock: '',
-  variantSize: '',
-  color: '',
-};
+const chipBase = 'inline-flex min-h-[40px] shrink-0 items-center justify-center border px-4 transition';
 
-const PAGE_SIZES = [10, 20, 50, 100];
-
-const SORT_OPTIONS = [
-  { value: 'createdAt,desc', label: 'Mới nhất' },
-  { value: 'basePrice,asc', label: 'Giá tăng dần' },
-  { value: 'basePrice,desc', label: 'Giá giảm dần' },
-  { value: 'name,asc', label: 'Tên A → Z' },
-];
-
-function countActiveFilters(filters: FilterValues): number {
-  return Object.values(filters).filter((value) => value.trim() !== '').length;
-}
-
-function parseSort(value: string): { field: string; direction: 'asc' | 'desc' } {
-  const [field, direction] = value.split(',');
-  return { field, direction: direction === 'asc' ? 'asc' : 'desc' };
+function ProductSkeletons({ count }: { count: number }) {
+  return (
+    <>
+      {Array.from({ length: count }).map((_, index) => (
+        <div key={index} className="border border-neutral-200">
+          <Skeleton className="aspect-[3/4] w-full rounded-none" />
+          <div className="space-y-2 p-3">
+            <Skeleton className="h-3 w-1/3" />
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-1/2" />
+          </div>
+        </div>
+      ))}
+    </>
+  );
 }
 
 export function ProductListPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const categoryFromUrl = searchParams.get('categoryId') ?? '';
+  const queryKey = searchParams.toString();
+  const filters = useMemo(() => readFilters(new URLSearchParams(queryKey)), [queryKey]);
 
-  const [filters, setFilters] = useState<FilterValues>({
-    ...EMPTY_FILTERS,
-    categoryId: categoryFromUrl,
-  });
-  const [appliedFilters, setAppliedFilters] = useState<FilterValues>({
-    ...EMPTY_FILTERS,
-    categoryId: categoryFromUrl,
-  });
   const [page, setPage] = useState(0);
-  const [size, setSize] = useState(20);
-  const [sortValue, setSortValue] = useState('createdAt,desc');
+  const [prevQueryKey, setPrevQueryKey] = useState(queryKey);
+  if (prevQueryKey !== queryKey) {
+    setPrevQueryKey(queryKey);
+    setPage(0);
+  }
 
   const [products, setProducts] = useState<Product[]>([]);
   const [totalElements, setTotalElements] = useState(0);
-  const [from, setFrom] = useState(0);
-  const [to, setTo] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [tags, setTags] = useState<Tag[]>([]);
+  const [options, setOptions] = useState<FilterOptions | null>(null);
+
+  const update = useCallback(
+    (changes: Partial<ProductFilters>) => {
+      setSearchParams((current) => writeFilters(current, changes), { replace: true });
+    },
+    [setSearchParams],
+  );
+
+  const resetAll = useCallback(() => {
+    setSearchParams(new URLSearchParams(), { replace: true });
+  }, [setSearchParams]);
 
   useEffect(() => {
     let cancelled = false;
     Promise.all([
-      listCategories({ page: 0, size: 100, sorts: [{ field: 'name', direction: 'asc' }], active: true }),
+      listCategories({ page: 0, size: 100, sorts: [{ field: 'displayOrder', direction: 'asc' }], active: true }),
       listTags(),
     ])
       .then(([categoryPage, tagList]) => {
@@ -94,12 +95,13 @@ export function ProductListPage() {
         setCategories(categoryPage.content);
         setTags(tagList);
       })
-      .catch(() => {
-        if (!cancelled) {
-          setCategories([]);
-          setTags([]);
-        }
-      });
+      .catch(() => undefined);
+    // Lỗi (ví dụ backend chưa có endpoint này) thì giữ danh sách dự phòng trong code.
+    getFilterOptions()
+      .then((result) => {
+        if (!cancelled) setOptions(result);
+      })
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
@@ -107,6 +109,7 @@ export function ProductListPage() {
 
   useEffect(() => {
     let cancelled = false;
+    const current = readFilters(new URLSearchParams(queryKey));
 
     const load = async () => {
       setLoading(true);
@@ -114,22 +117,20 @@ export function ProductListPage() {
       try {
         const response = await listProducts({
           page,
-          size,
-          sorts: [parseSort(sortValue)],
-          keyword: appliedFilters.keyword || undefined,
-          categoryId: appliedFilters.categoryId === '' ? undefined : Number(appliedFilters.categoryId),
-          minPrice: appliedFilters.minPrice === '' ? undefined : Number(appliedFilters.minPrice),
-          maxPrice: appliedFilters.maxPrice === '' ? undefined : Number(appliedFilters.maxPrice),
-          tagId: appliedFilters.tagId === '' ? undefined : Number(appliedFilters.tagId),
-          inStock: appliedFilters.inStock === '' ? undefined : appliedFilters.inStock === 'true',
-          variantSize: appliedFilters.variantSize || undefined,
-          color: appliedFilters.color || undefined,
+          size: PAGE_SIZE,
+          sorts: [parseSort(current.sort)],
+          keyword: current.keyword || undefined,
+          categoryId: current.categoryId ? Number(current.categoryId) : undefined,
+          tagId: current.tagId ? Number(current.tagId) : undefined,
+          minPrice: current.minPrice ? Number(current.minPrice) : undefined,
+          maxPrice: current.maxPrice ? Number(current.maxPrice) : undefined,
+          variantSize: current.size || undefined,
+          color: current.color || undefined,
+          inStock: current.inStock ? true : undefined,
         });
         if (cancelled) return;
-        setProducts(response.content);
+        setProducts((existing) => (page === 0 ? response.content : [...existing, ...response.content]));
         setTotalElements(response.totalElements);
-        setFrom(response.from);
-        setTo(response.to);
       } catch (loadError) {
         if (!cancelled) setError(readApiError(loadError).message);
       } finally {
@@ -141,232 +142,174 @@ export function ProductListPage() {
     return () => {
       cancelled = true;
     };
-  }, [page, size, sortValue, appliedFilters, reloadToken]);
+  }, [queryKey, page, reloadToken]);
 
-  const activeCount = useMemo(() => countActiveFilters(appliedFilters), [appliedFilters]);
-  const totalPages = Math.max(1, Math.ceil(totalElements / size));
+  const activeCount = countActiveFilters(filters);
+  const hasMore = products.length < totalElements;
+  const firstLoad = loading && page === 0;
+  const loadingMore = loading && page > 0;
 
-  const applyFilters = useCallback(() => {
-    setPage(0);
-    setAppliedFilters(filters);
-    const next = new URLSearchParams(searchParams);
-    if (filters.categoryId) next.set('categoryId', filters.categoryId);
-    else next.delete('categoryId');
-    setSearchParams(next, { replace: true });
-  }, [filters, searchParams, setSearchParams]);
+  const activeChips = useMemo(() => {
+    const chips: { key: string; label: string; remove: () => void }[] = [];
+    if (filters.keyword) chips.push({ key: 'keyword', label: `Từ khóa: ${filters.keyword}`, remove: () => update({ keyword: '' }) });
+    if (filters.size) chips.push({ key: 'size', label: `Size ${filters.size}`, remove: () => update({ size: '' }) });
+    if (filters.color) chips.push({ key: 'color', label: `Màu ${filters.color}`, remove: () => update({ color: '' }) });
+    if (filters.minPrice || filters.maxPrice) {
+      const label = filters.minPrice && filters.maxPrice
+        ? `${moneyShort(filters.minPrice)} – ${moneyShort(filters.maxPrice)}`
+        : filters.minPrice
+          ? `Từ ${moneyShort(filters.minPrice)}`
+          : `Đến ${moneyShort(filters.maxPrice)}`;
+      chips.push({ key: 'price', label, remove: () => update({ minPrice: '', maxPrice: '' }) });
+    }
+    if (filters.tagId) {
+      const tag = tags.find((item) => String(item.id) === filters.tagId);
+      chips.push({ key: 'tag', label: tag ? tag.name : 'Thẻ', remove: () => update({ tagId: '' }) });
+    }
+    if (filters.inStock) chips.push({ key: 'stock', label: 'Còn hàng', remove: () => update({ inStock: false }) });
+    return chips;
+  }, [filters, tags, update]);
 
-  const resetFilters = useCallback(() => {
-    setFilters(EMPTY_FILTERS);
-    setAppliedFilters(EMPTY_FILTERS);
-    setPage(0);
-    const next = new URLSearchParams(searchParams);
-    next.delete('categoryId');
-    setSearchParams(next, { replace: true });
-  }, [searchParams, setSearchParams]);
+  const resultText = loading && page === 0 ? 'Xem kết quả' : `Xem ${totalElements} sản phẩm`;
 
-  const updateFilter = (key: keyof FilterValues, value: string) => {
-    setFilters((current) => ({ ...current, [key]: value }));
-  };
+  const filterFields = <FilterFields filters={filters} tags={tags} options={options} onChange={update} />;
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6">
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h1 className="text-2xl font-bold">Sản phẩm</h1>
-          <p className="text-sm text-neutral-500">Chọn theo danh mục, giá, thẻ, kích cỡ và màu.</p>
-        </div>
-        <span className="text-sm text-neutral-600">
-          {loading ? 'Đang tải…' : `Đang hiển thị ${from}–${to} trong tổng số ${totalElements} kết quả`}
+      <div className="mb-4 flex items-end justify-between gap-3">
+        <h1 className="text-2xl font-bold">Sản phẩm</h1>
+        <span className="text-sm text-neutral-600" aria-live="polite">
+          {firstLoad ? 'Đang tải…' : `${totalElements} sản phẩm`}
         </span>
       </div>
 
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          applyFilters();
-        }}
-      >
-        <FilterPanel onReset={resetFilters} activeCount={activeCount}>
-          <Input
-            label="Từ khóa"
-            placeholder="Tên, mô tả, thương hiệu…"
-            value={filters.keyword}
-            onChange={(event) => updateFilter('keyword', event.target.value)}
-          />
-          <Select
-            label="Danh mục"
-            value={filters.categoryId}
-            onChange={(event) => updateFilter('categoryId', event.target.value)}
-          >
-            <option value="">Tất cả danh mục</option>
-            {categories.map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
-              </option>
-            ))}
-          </Select>
-          <Select
-            label="Thẻ"
-            value={filters.tagId}
-            onChange={(event) => updateFilter('tagId', event.target.value)}
-          >
-            <option value="">Tất cả thẻ</option>
-            {tags.map((tag) => (
-              <option key={tag.id} value={tag.id}>
-                {tag.name}
-              </option>
-            ))}
-          </Select>
-          <Input
-            label="Giá từ (đ)"
-            type="number"
-            min={0}
-            step={1000}
-            value={filters.minPrice}
-            onChange={(event) => updateFilter('minPrice', event.target.value)}
-          />
-          <Input
-            label="Giá đến (đ)"
-            type="number"
-            min={0}
-            step={1000}
-            value={filters.maxPrice}
-            onChange={(event) => updateFilter('maxPrice', event.target.value)}
-          />
-          <Input
-            label="Kích cỡ"
-            placeholder="M, L, XL, 30…"
-            value={filters.variantSize}
-            onChange={(event) => updateFilter('variantSize', event.target.value)}
-          />
-          <Input
-            label="Màu"
-            placeholder="Đen, Trắng…"
-            value={filters.color}
-            onChange={(event) => updateFilter('color', event.target.value)}
-          />
-          <Select
-            label="Tình trạng"
-            value={filters.inStock}
-            onChange={(event) => updateFilter('inStock', event.target.value)}
-          >
-            <option value="">Tất cả</option>
-            <option value="true">Còn hàng</option>
-            <option value="false">Hết hàng</option>
-          </Select>
-          <div className="flex items-end">
-            <Button type="submit" className="w-full">
-              Tìm
-            </Button>
-          </div>
-        </FilterPanel>
-      </form>
-
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="text-sm text-neutral-600" htmlFor="sort">
-            Sắp xếp
-          </label>
-          <select
-            id="sort"
-            value={sortValue}
-            onChange={(event) => {
-              setSortValue(event.target.value);
-              setPage(0);
-            }}
-            className="min-h-[44px] border border-neutral-300 bg-white px-3 text-sm"
-          >
-            {SORT_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-          <label className="text-sm text-neutral-600" htmlFor="page-size">
-            Mỗi trang
-          </label>
-          <select
-            id="page-size"
-            value={size}
-            onChange={(event) => {
-              setSize(Number(event.target.value));
-              setPage(0);
-            }}
-            className="min-h-[44px] border border-neutral-300 bg-white px-3 text-sm"
-          >
-            {PAGE_SIZES.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-        </div>
-        <span className="text-sm text-neutral-600">
-          Trang {page + 1} / {totalPages}
-        </span>
+      <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Danh mục">
+        <button
+          type="button"
+          aria-pressed={filters.categoryId === ''}
+          onClick={() => update({ categoryId: '' })}
+          className={`${chipBase} ${filters.categoryId === '' ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300 bg-white hover:border-neutral-500'}`}
+        >
+          <span className="text-sm">Tất cả</span>
+        </button>
+        {categories.map((category) => {
+          const active = filters.categoryId === String(category.id);
+          return (
+            <button
+              key={category.id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => update({ categoryId: active ? '' : String(category.id) })}
+              className={`${chipBase} ${active ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300 bg-white hover:border-neutral-500'}`}
+            >
+              <span className="text-sm whitespace-nowrap">{category.name}</span>
+            </button>
+          );
+        })}
       </div>
 
-      {error && (
-        <div className="mt-6 border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-          <p>{error}</p>
-          <Button variant="secondary" className="mt-3" onClick={() => setReloadToken((value) => value + 1)}>
-            Thử lại
-          </Button>
-        </div>
-      )}
-
-      {!error && loading && (
-        <div className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
-          {Array.from({ length: 8 }).map((_, index) => (
-            <div key={index} className="border border-neutral-200">
-              <Skeleton className="aspect-[3/4] w-full rounded-none" />
-              <div className="space-y-2 p-3">
-                <Skeleton className="h-3 w-1/3" />
-                <Skeleton className="h-4 w-full" />
-                <Skeleton className="h-4 w-1/2" />
-              </div>
+      <div>
+        <section aria-label="Kết quả">
+          <div className="mb-3 flex items-center justify-between gap-3 md:justify-end">
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              className="flex min-h-[44px] items-center gap-2 border border-neutral-300 bg-white px-4 hover:border-neutral-500"
+            >
+              <SlidersHorizontal className="h-4 w-4" aria-hidden />
+              <span className="text-sm font-medium">Bộ lọc</span>
+              {activeCount > 0 && (
+                <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[#e60012] px-1.5 text-xs text-white">
+                  {activeCount}
+                </span>
+              )}
+            </button>
+            <div className="flex items-center gap-2">
+              <label htmlFor="sort" className="hidden text-sm text-neutral-600 sm:block">Sắp xếp</label>
+              <select
+                id="sort"
+                value={filters.sort}
+                onChange={(event) => update({ sort: event.target.value })}
+                className="min-h-[44px] border border-neutral-300 bg-white px-3 text-sm"
+              >
+                {SORT_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>{option.label}</option>
+                ))}
+              </select>
             </div>
-          ))}
-        </div>
-      )}
+          </div>
 
-      {!error && !loading && products.length === 0 && (
-        <div className="mt-6">
-          <EmptyState
-            title="Không tìm thấy sản phẩm"
-            description="Thử xóa bộ lọc hoặc tìm bằng từ khóa khác."
-            actionLabel="Xóa bộ lọc"
-            onAction={resetFilters}
-          />
-        </div>
-      )}
+          {activeChips.length > 0 && (
+            <div className="mb-4 flex flex-wrap gap-2">
+              {activeChips.map((chip) => (
+                <button
+                  key={chip.key}
+                  type="button"
+                  onClick={chip.remove}
+                  aria-label={`Bỏ lọc ${chip.label}`}
+                  className="inline-flex min-h-[36px] items-center gap-2 bg-neutral-100 px-3 hover:bg-neutral-200"
+                >
+                  <span className="text-sm">{chip.label}</span>
+                  <X className="h-3.5 w-3.5" aria-hidden />
+                </button>
+              ))}
+              <button type="button" onClick={resetAll} className="min-h-[36px] px-2 text-neutral-600 underline">
+                <span className="text-sm">Xóa hết</span>
+              </button>
+            </div>
+          )}
 
-      {!error && !loading && products.length > 0 && (
-        <div className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
-          {products.map((product) => (
-            <ProductCard key={product.id} product={product} />
-          ))}
-        </div>
-      )}
+          {error && (
+            <div className="border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+              <p>{error}</p>
+              <Button variant="secondary" className="mt-3" onClick={() => setReloadToken((value) => value + 1)}>
+                Thử lại
+              </Button>
+            </div>
+          )}
 
-      {!error && !loading && products.length > 0 && (
-        <div className="mt-6 flex items-center justify-center gap-2">
-          <Button
-            variant="secondary"
-            disabled={page === 0}
-            onClick={() => setPage((value) => Math.max(0, value - 1))}
-          >
-            Trước
-          </Button>
-          <Button
-            variant="secondary"
-            disabled={page + 1 >= totalPages}
-            onClick={() => setPage((value) => value + 1)}
-          >
-            Sau
-          </Button>
-        </div>
-      )}
+          {!error && firstLoad && (
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+              <ProductSkeletons count={8} />
+            </div>
+          )}
+
+          {!error && !loading && products.length === 0 && (
+            <EmptyState
+              title="Không tìm thấy sản phẩm"
+              description="Thử bỏ bớt bộ lọc hoặc tìm bằng từ khóa khác."
+              actionLabel={activeCount > 0 ? 'Xóa bộ lọc' : undefined}
+              onAction={activeCount > 0 ? resetAll : undefined}
+            />
+          )}
+
+          {!error && !firstLoad && products.length > 0 && (
+            <>
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+                {products.map((product) => (
+                  <ProductCard key={product.id} product={product} />
+                ))}
+                {loadingMore && <ProductSkeletons count={4} />}
+              </div>
+
+              <div className="mt-8 flex flex-col items-center gap-3">
+                <p className="text-sm text-neutral-600">
+                  Đã xem {products.length} / {totalElements} sản phẩm
+                </p>
+                {hasMore && (
+                  <Button variant="secondary" className="min-w-[200px]" disabled={loadingMore} onClick={() => setPage((value) => value + 1)}>
+                    {loadingMore ? 'Đang tải…' : 'Xem thêm'}
+                  </Button>
+                )}
+              </div>
+            </>
+          )}
+        </section>
+      </div>
+
+      <FilterDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} onReset={resetAll} resultText={resultText}>
+        {filterFields}
+      </FilterDrawer>
     </div>
   );
 }

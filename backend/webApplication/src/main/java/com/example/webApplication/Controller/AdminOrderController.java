@@ -27,6 +27,7 @@ import com.example.webApplication.Entity.OrderStatus;
 import com.example.webApplication.Entity.UserRoleStatus;
 import com.example.webApplication.Service.order.AdminOrderQueryService;
 import com.example.webApplication.Service.order.OrderCancellationService;
+import com.example.webApplication.Service.order.OrderPaymentService;
 import com.example.webApplication.Service.order.OrderProgressService;
 import com.example.webApplication.Utility.PaginationUtils;
 
@@ -41,10 +42,13 @@ public class AdminOrderController {
     private final OrderProgressService progressService;
     private final OrderCancellationService cancellationService;
     private final AdminOrderQueryService queryService;
+    private final OrderPaymentService paymentService;
 
     public AdminOrderController(OrderProgressService progressService,
                                 OrderCancellationService cancellationService,
-                                AdminOrderQueryService queryService) {
+                                AdminOrderQueryService queryService,
+                                OrderPaymentService paymentService) {
+        this.paymentService = paymentService;
         this.progressService = progressService;
         this.cancellationService = cancellationService;
         this.queryService = queryService;
@@ -94,6 +98,12 @@ public class AdminOrderController {
             return cancellationService.cancelByShop(authentication.getName(), roleOf(authentication), id, request);
         }
         return progressService.advance(authentication.getName(), roleOf(authentication), id, request);
+    }
+
+    /** Nhan vien da thay tien chuyen khoan vao tai khoan. */
+    @PostMapping("/{id}/confirm-payment")
+    public OrderResponse confirmPayment(Authentication authentication, @PathVariable long id) {
+        return paymentService.confirmPaid(authentication.getName(), id);
     }
 
     @PostMapping("/{id}/receive-return")

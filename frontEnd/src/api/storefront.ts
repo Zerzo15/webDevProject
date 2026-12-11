@@ -27,4 +27,5 @@ export async function listShopCategories(): Promise<Category[]> {
 /** Adds one variant to the signed-in customer's cart (CUSTOMER role only). */
 export async function addToCart(variantId: number, quantity = 1): Promise<void> {
   await axiosClient.post('/cart/items', { variantId, quantity });
+  window.dispatchEvent(new Event('cart:changed'));
 }

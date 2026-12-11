@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import axiosClient, { setAccessToken, type TokenResponse } from '../api/axiosClient';
 import { getApiErrorCode, getApiErrorMessage } from '../api/errorUtils';
 import { normalizeEmail, validateEmailField } from '../api/validators';
@@ -13,9 +13,15 @@ type FromLocation = {
   hash?: string;
 };
 
+/** Trang đầu của từng vai trò khi đăng nhập mà không có trang cũ để quay lại. */
+function homeFor(role: string | undefined): string {
+  if (role === 'ADMIN') return '/admin/products';
+  if (role === 'STAFF') return '/staff/orders';
+  return '/';
+}
+
 export function LoginPage() {
-  const { isAuthenticated, isLoading: authLoading, setAuthenticatedToken } = useAuth();
-  const navigate = useNavigate();
+  const { isAuthenticated, isLoading: authLoading, setAuthenticatedToken, user } = useAuth();
   const location = useLocation();
   const state = location.state as { from?: FromLocation; message?: string } | null;
 
@@ -26,8 +32,13 @@ export function LoginPage() {
   const [needsVerification, setNeedsVerification] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const from = state?.from;
+  const redirectTarget = from?.pathname && from.pathname !== '/login'
+    ? `${from.pathname}${from.search ?? ''}${from.hash ?? ''}`
+    : homeFor(user?.role);
+
   if (!authLoading && isAuthenticated) {
-    return <Navigate to="/profile" replace />;
+    return <Navigate to={redirectTarget} replace />;
   }
 
   const validatePassword = (value: string): string | undefined => {
@@ -64,12 +75,8 @@ export function LoginPage() {
     }
 
     try {
+      // Đăng nhập xong, <Navigate> ở trên tự chuyển đi theo vai trò.
       await setAuthenticatedToken(token);
-      const from = state?.from;
-      const target = from?.pathname && from.pathname !== '/login'
-        ? `${from.pathname}${from.search ?? ''}${from.hash ?? ''}`
-        : '/';
-      navigate(target, { replace: true });
     } catch {
       setAccessToken(null);
       setServerError('Đăng nhập thành công nhưng không thể tải thông tin tài khoản. Vui lòng thử lại.');

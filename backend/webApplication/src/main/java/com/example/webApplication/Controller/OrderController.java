@@ -22,11 +22,13 @@ import com.example.webApplication.Dto.CancelOrderRequest;
 import com.example.webApplication.Dto.OrderResponse;
 import com.example.webApplication.Dto.OrderSummaryResponse;
 import com.example.webApplication.Dto.PageResponse;
+import com.example.webApplication.Dto.PaymentInfoResponse;
 import com.example.webApplication.Dto.PlaceOrderRequest;
 import com.example.webApplication.Entity.OrderStatus;
 import com.example.webApplication.Service.order.CancelReason;
 import com.example.webApplication.Service.order.OrderCancellationService;
 import com.example.webApplication.Service.order.OrderPlacementService;
+import com.example.webApplication.Service.order.OrderPaymentService;
 import com.example.webApplication.Service.order.OrderProgressService;
 import com.example.webApplication.Service.order.OrderViewService;
 import com.example.webApplication.Utility.PaginationUtils;
@@ -43,13 +45,16 @@ public class OrderController {
     private final OrderViewService viewService;
     private final OrderCancellationService cancellationService;
     private final OrderProgressService progressService;
+    private final OrderPaymentService paymentService;
 
     public OrderController(OrderPlacementService placementService, OrderViewService viewService,
-                           OrderCancellationService cancellationService, OrderProgressService progressService) {
+                           OrderCancellationService cancellationService, OrderProgressService progressService,
+                           OrderPaymentService paymentService) {
         this.placementService = placementService;
         this.viewService = viewService;
         this.cancellationService = cancellationService;
         this.progressService = progressService;
+        this.paymentService = paymentService;
     }
 
     /** 201 khi tao don moi; 200 khi gui lai cung Idempotency-Key. */
@@ -91,6 +96,12 @@ public class OrderController {
     @GetMapping("/{id}")
     public OrderResponse get(Authentication authentication, @PathVariable long id) {
         return viewService.myOrder(authentication.getName(), id);
+    }
+
+    /** Ma QR va thong tin chuyen khoan; khach goi lai de biet da duoc xac nhan chua. */
+    @GetMapping("/{id}/payment")
+    public PaymentInfoResponse payment(Authentication authentication, @PathVariable long id) {
+        return paymentService.info(authentication.getName(), id);
     }
 
     @PostMapping("/{id}/cancel")
