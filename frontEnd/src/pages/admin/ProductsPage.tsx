@@ -393,6 +393,8 @@ export function ProductsPage() {
         id: 'status',
         header: 'Trạng thái',
         sortField: 'active',
+        className: 'whitespace-nowrap',
+        headerClassName: 'whitespace-nowrap',
         render: (row) =>
           row.active ? <Badge color="green">Hoạt động</Badge> : <Badge color="gray">Tạm ẩn</Badge>,
       },
