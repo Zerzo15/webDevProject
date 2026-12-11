@@ -1,9 +1,13 @@
 import { useState } from 'react';
 import { Link, Outlet } from 'react-router';
 import { Menu, X, ShoppingBag, User } from 'lucide-react';
+import { useAuth } from '../../auth/AuthContext';
 
 export function AppShell() {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const { user } = useAuth();
+  const canManage = user?.role === 'ADMIN' || user?.role === 'STAFF';
+  const accountPath = user ? '/profile' : '/login';
 
   return (
     <div className="min-h-screen flex flex-col bg-white text-neutral-900">
@@ -31,12 +35,14 @@ export function AppShell() {
           <nav className="hidden md:flex items-center gap-6 flex-1 ml-6 font-semibold text-sm">
             <Link to="/products" className="py-5 hover:text-[#e60012]">Sản phẩm</Link>
             <Link to="/vouchers" className="py-5 hover:text-[#e60012]">Voucher</Link>
-            <Link to="/admin/categories" className="py-5 hover:text-[#e60012]">Quản trị</Link>
+            {canManage && (
+              <Link to="/admin/categories" className="py-5 hover:text-[#e60012]">Quản trị</Link>
+            )}
           </nav>
 
           {/* Right Icons (>= 44px touch targets) */}
           <div className="flex items-center gap-1">
-            <Link to="/login" aria-label="Tài khoản" className="min-w-[44px] min-h-[44px] grid place-items-center hover:bg-neutral-100">
+            <Link to={accountPath} aria-label="Tài khoản" className="min-w-[44px] min-h-[44px] grid place-items-center hover:bg-neutral-100">
               <User className="w-5 h-5" />
             </Link>
             <Link to="/cart" aria-label="Giỏ hàng" className="min-w-[44px] min-h-[44px] grid place-items-center hover:bg-neutral-100 relative">
@@ -60,7 +66,9 @@ export function AppShell() {
             <Link to="/" onClick={() => setDrawerOpen(false)} className="min-h-[44px] flex items-center font-medium">Trang chủ</Link>
             <Link to="/products" onClick={() => setDrawerOpen(false)} className="min-h-[44px] flex items-center font-medium">Sản phẩm</Link>
             <Link to="/vouchers" onClick={() => setDrawerOpen(false)} className="min-h-[44px] flex items-center font-medium">Voucher</Link>
-            <Link to="/admin/categories" onClick={() => setDrawerOpen(false)} className="min-h-[44px] flex items-center font-medium">Quản trị</Link>
+            {canManage && (
+              <Link to="/admin/categories" onClick={() => setDrawerOpen(false)} className="min-h-[44px] flex items-center font-medium">Quản trị</Link>
+            )}
           </div>
         </div>
       )}
