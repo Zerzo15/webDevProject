@@ -25,22 +25,11 @@ Single-shop fashion e-commerce web application built with **Spring Boot 4 (Java 
 ### 1. Database & Environment Variables
 
 1. Create a MySQL database (e.g., `welo_db`).
-2. Copy `backend/webApplication/.env.example` to `backend/webApplication/.env` and fill in your local values. **Spring Boot does not load `.env` automatically** when started with Maven. From the repository root, import the file into the current PowerShell process:
+2. Copy `backend/webApplication/.env.example` to `backend/webApplication/.env` and fill in your local values.
 
-   ```powershell
-   Get-Content 'backend\webApplication\.env' | ForEach-Object {
-     if ($_ -match '^\s*([^#=]+)=(.*)$') {
-       $name = $matches[1].Trim()
-       $value = $matches[2].Trim()
-       if ($value.StartsWith('"') -and $value.EndsWith('"')) {
-         $value = $value.Substring(1, $value.Length - 2)
-       }
-       Set-Item -Path "Env:$name" -Value $value
-     }
-   }
-   ```
+   The backend loads `.env` automatically at startup through [dotenv-java](https://github.com/cdimascio/dotenv-java) (see `WebApplication.java`), so there is no need to export variables manually or configure your IDE. The file is read from the **current working directory**, so start the backend from `backend/webApplication` (as in step 2). Real environment variables, if set, take precedence over `.env`.
 
-   Alternatively, configure the same variables in your IDE's run configuration. At minimum, local startup needs the datasource settings, `JWT_SECRET`, and OTP settings:
+   At minimum, local startup needs the datasource settings, `JWT_SECRET`, and OTP settings:
    - `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`
    - `JWT_SECRET` (Base64-encoded secret)
    - `VERIFICATION_CODE_LENGTH`, `VERIFICATION_CODE_EXPIRATION_MIN`, `VERIFICATION_RESEND_COOLDOWN_MINUTES`, `ALPHANUMERIC_CHARACTERS`
@@ -57,13 +46,7 @@ cd backend/webApplication
 
 Flyway automatically runs `db/migrations` (`V1`–`V7`) and Hibernate validates the schema (`ddl-auto=validate`).
 
-To seed the **3 demo role accounts** and **230+ realistic demo catalog/voucher/order records** (`backend/webApplication/demo/demo-data.sql`) automatically on startup, run with the `demo` profile, `APP_DEMO_ENABLED=true`, and an explicit `APP_DEMO_SEED_PASSWORD`:
-
-```powershell
-$env:APP_DEMO_ENABLED="true"
-$env:APP_DEMO_SEED_PASSWORD="<your-demo-password>"
-.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=demo"
-```
+To seed the **3 demo role accounts** and **230+ realistic demo catalog/voucher/order records** (`backend/webApplication/demo/demo-data.sql`) automatically on startup, edit your local `.env`: `APP_DEMO_ENABLED=true`, and an explicit `APP_DEMO_SEED_PASSWORD` this will be the demo account password
 
 ### 3. Run Frontend
 
@@ -80,7 +63,7 @@ Vite runs on `http://localhost:5173` and proxies `/api` to `http://localhost:808
 ## Live Deployment & Demo Accounts (`demo` profile + `app.demo.enabled=true`)
 
 - **Public URL:** https://welo-frontend-production.up.railway.app/
-- All three demo accounts use the password set in `APP_DEMO_SEED_PASSWORD` (`app.demo.seed-password`). No default password is committed; give the evaluator the configured value through a private channel, not in this repository.
+- All three demo accounts use the password set in `APP_DEMO_SEED_PASSWORD` (`app.demo.seed-password`).
 
 | Role       | Email              | Notes                                |
 | ---------- | ------------------ | ------------------------------------ |

@@ -171,7 +171,7 @@ function statusBadge(voucher: AdminVoucher) {
   if (!voucher.active) return <Badge color="gray">Tạm tắt</Badge>;
   if (new Date(voucher.endDate) < new Date()) return <Badge color="red">Hết hạn</Badge>;
   if (voucher.usedCount >= voucher.usageLimit) return <Badge color="amber">Hết lượt</Badge>;
-  return <Badge color="green">Đang hoạt động</Badge>;
+  return <Badge color="green">Hoạt động</Badge>;
 }
 
 const locked = (voucher: AdminVoucher) => voucher.claimedCount > 0 || voucher.usedCount > 0;
@@ -338,7 +338,7 @@ export function AdminVouchersPage() {
       return base;
     }
     base.push(
-      { id: 'status', header: 'Trạng thái', render: statusBadge },
+      { id: 'status', header: 'Trạng thái', className: 'whitespace-nowrap', headerClassName: 'whitespace-nowrap', render: statusBadge },
       {
         id: 'actions', header: 'Thao tác', headerClassName: 'text-right', className: 'text-right whitespace-nowrap',
         render: (row) => (
