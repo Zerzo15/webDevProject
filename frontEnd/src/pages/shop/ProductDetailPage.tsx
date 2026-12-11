@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import { listProductImages, readApiError, type Product, type ProductImage } from '../../api/catalog';
 import { addToCart } from '../../api/storefront';
@@ -18,9 +18,12 @@ export function ProductDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
   const { user } = useAuth();
   const productId = Number(id);
   const invalidId = !Number.isFinite(productId);
+  const requestedColor = searchParams.get('color');
+  const requestedSize = searchParams.get('size');
 
   const [product, setProduct] = useState<Product | null>(null);
   const [images, setImages] = useState<ProductImage[]>([]);
@@ -45,9 +48,30 @@ export function ProductDetailPage() {
         setProduct(data);
         setActiveImage(data.primaryImageUrl);
 
+        const validColor = requestedColor && data.variants.some((variant) => variant.color === requestedColor)
+          ? requestedColor
+          : null;
+        const validSize = requestedSize && data.variants.some((variant) => variant.size === requestedSize)
+          ? requestedSize
+          : null;
         const firstInStock = data.variants.find((variant) => variant.stockQuantity > 0) ?? data.variants[0];
-        setColour(firstInStock?.color ?? null);
-        setSize(firstInStock?.size ?? null);
+        if (validColor && validSize) {
+          setColour(validColor);
+          setSize(validSize);
+        } else if (validColor) {
+          const matched = data.variants.find((v) => v.color === validColor && v.stockQuantity > 0)
+            ?? data.variants.find((v) => v.color === validColor);
+          setColour(matched?.color ?? null);
+          setSize(matched?.size ?? null);
+        } else if (validSize) {
+          const matched = data.variants.find((v) => v.size === validSize && v.stockQuantity > 0)
+            ?? data.variants.find((v) => v.size === validSize);
+          setColour(matched?.color ?? null);
+          setSize(matched?.size ?? null);
+        } else {
+          setColour(firstInStock?.color ?? null);
+          setSize(firstInStock?.size ?? null);
+        }
 
         try {
           const imageList = await listProductImages(productId);
@@ -67,7 +91,7 @@ export function ProductDetailPage() {
     return () => {
       cancelled = true;
     };
-  }, [productId, invalidId]);
+  }, [productId, invalidId, requestedColor, requestedSize]);
 
   const colours = useMemo(
     () => (product ? [...new Set(product.variants.map((variant) => variant.color))] : []),
@@ -83,6 +107,10 @@ export function ProductDetailPage() {
   );
 
   const soldOut = !selectedVariant || selectedVariant.stockQuantity <= 0;
+  const hasAnyInStock = useMemo(
+    () => product?.variants.some((variant) => variant.stockQuantity > 0) ?? false,
+    [product],
+  );
   const isCustomer = user?.role === 'CUSTOMER';
 
   const showToast = (message: string) => {
@@ -90,8 +118,22 @@ export function ProductDetailPage() {
     window.setTimeout(() => setToast(null), 2500);
   };
 
-  /** Chưa đăng nhập: sang trang đăng nhập, xong quay lại đúng sản phẩm này. */
-  const goToLogin = () => navigate('/login', { state: { from: location } });
+  /** Chưa đăng nhập: sang trang đăng nhập, xong quay lại đúng sản phẩm và biến thể đang chọn. */
+  const goToLogin = () => {
+    const params = new URLSearchParams(location.search);
+    if (colour) params.set('color', colour);
+    if (size) params.set('size', size);
+    const search = params.toString();
+    navigate('/login', {
+      state: {
+        from: {
+          pathname: location.pathname,
+          search: search ? `?${search}` : '',
+          hash: location.hash,
+        },
+      },
+    });
+  };
 
   const handleAddToCart = async () => {
     if (!selectedVariant) return;
@@ -244,7 +286,9 @@ export function ProductDetailPage() {
 
           <p className={`text-sm ${soldOut ? 'text-red-700' : 'text-neutral-600'}`}>
             {soldOut
-              ? 'Hết hàng cho lựa chọn này.'
+              ? (hasAnyInStock
+                ? 'Hết hàng cho lựa chọn này. Vui lòng chọn màu hoặc kích cỡ khác.'
+                : 'Hết hàng cho lựa chọn này.')
               : `Còn ${selectedVariant.stockQuantity} sản phẩm.`}
           </p>
 
@@ -254,7 +298,7 @@ export function ProductDetailPage() {
             </Button>
           )}
           {!user && (
-            <Button className="w-full md:w-auto" variant="secondary" onClick={goToLogin}>
+            <Button className="w-full md:w-auto" variant="secondary" disabled={soldOut} onClick={goToLogin}>
               Đăng nhập để mua
             </Button>
           )}
