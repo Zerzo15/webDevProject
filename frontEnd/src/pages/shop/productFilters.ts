@@ -109,3 +109,20 @@ export function parseSort(value: string): { field: string; direction: 'asc' | 'd
 }
 
 export const moneyShort = (value: string) => `${Number(value).toLocaleString('vi-VN')}đ`;
+
+const FALLBACK_SWATCH = '#d4d4d4';
+
+/** Màu hiển thị cho một tên màu bất kỳ; tên lạ thì dùng màu trung tính. */
+export function swatchFor(name: string): string {
+  return COLORS.find((color) => color.name.toLowerCase() === name.toLowerCase())?.hex ?? FALLBACK_SWATCH;
+}
+
+/** Chia size có thật thành nhóm Áo (chữ), Quần (số ≤ 35), Giày (số ≥ 36). */
+export function groupSizes(sizes: string[]): { label: string; sizes: string[] }[] {
+  const isNumber = (size: string) => /^\d+$/.test(size);
+  return [
+    { label: 'Áo', sizes: sizes.filter((size) => !isNumber(size)) },
+    { label: 'Quần', sizes: sizes.filter((size) => isNumber(size) && Number(size) <= 35) },
+    { label: 'Giày', sizes: sizes.filter((size) => isNumber(size) && Number(size) >= 36) },
+  ].filter((group) => group.sizes.length > 0);
+}

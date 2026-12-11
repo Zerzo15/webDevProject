@@ -3,11 +3,13 @@ import { useSearchParams } from 'react-router';
 import { SlidersHorizontal, X } from 'lucide-react';
 
 import {
+  getFilterOptions,
   listCategories,
   listProducts,
   listTags,
   readApiError,
   type Category,
+  type FilterOptions,
   type Product,
   type Tag,
 } from '../../api/catalog';
@@ -69,6 +71,7 @@ export function ProductListPage() {
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [tags, setTags] = useState<Tag[]>([]);
+  const [options, setOptions] = useState<FilterOptions | null>(null);
 
   const update = useCallback(
     (changes: Partial<ProductFilters>) => {
@@ -91,6 +94,12 @@ export function ProductListPage() {
         if (cancelled) return;
         setCategories(categoryPage.content);
         setTags(tagList);
+      })
+      .catch(() => undefined);
+    // Lỗi (ví dụ backend chưa có endpoint này) thì giữ danh sách dự phòng trong code.
+    getFilterOptions()
+      .then((result) => {
+        if (!cancelled) setOptions(result);
       })
       .catch(() => undefined);
     return () => {
@@ -163,7 +172,7 @@ export function ProductListPage() {
 
   const resultText = loading && page === 0 ? 'Xem kết quả' : `Xem ${totalElements} sản phẩm`;
 
-  const filterFields = <FilterFields filters={filters} tags={tags} onChange={update} />;
+  const filterFields = <FilterFields filters={filters} tags={tags} options={options} onChange={update} />;
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6">

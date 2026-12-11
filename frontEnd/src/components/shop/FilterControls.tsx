@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 
-import type { Tag } from '../../api/catalog';
+import type { FilterOptions, Tag } from '../../api/catalog';
 import {
   COLORS,
   PRICE_PRESETS,
   SIZE_GROUPS,
+  groupSizes,
+  swatchFor,
   type ProductFilters,
 } from '../../pages/shop/productFilters';
 
@@ -101,16 +103,24 @@ function PriceFields({ minPrice, maxPrice, onChange }: PriceFieldsProps) {
 type FilterFieldsProps = {
   filters: ProductFilters;
   tags: Tag[];
+  /** Size và màu có thật từ backend; chưa có (hoặc lỗi) thì dùng danh sách dự phòng trong code. */
+  options: FilterOptions | null;
   onChange: (changes: Partial<ProductFilters>) => void;
 };
 
 /** Các nhóm lọc dùng chung cho cột bên trái (desktop) và ngăn kéo (mobile). */
-export function FilterFields({ filters, tags, onChange }: FilterFieldsProps) {
+export function FilterFields({ filters, tags, options, onChange }: FilterFieldsProps) {
+  const sizeGroups = options ? groupSizes(options.sizes) : SIZE_GROUPS;
+  const colors = options
+    ? options.colors.map((name) => ({ name, hex: swatchFor(name) }))
+    : COLORS;
+
   return (
     <div>
+      {sizeGroups.length > 0 && (
       <FilterSection title="Kích cỡ">
         <div className="space-y-2">
-          {SIZE_GROUPS.map((group) => (
+          {sizeGroups.map((group) => (
             <div key={group.label} className="flex flex-wrap items-center gap-2">
               <span className="w-12 text-xs text-neutral-500">{group.label}</span>
               {group.sizes.map((size) => (
@@ -126,10 +136,12 @@ export function FilterFields({ filters, tags, onChange }: FilterFieldsProps) {
           ))}
         </div>
       </FilterSection>
+      )}
 
+      {colors.length > 0 && (
       <FilterSection title="Màu sắc">
         <div className="flex flex-wrap gap-2">
-          {COLORS.map((color) => {
+          {colors.map((color) => {
             const active = filters.color.toLowerCase() === color.name.toLowerCase();
             return (
               <button
@@ -146,6 +158,7 @@ export function FilterFields({ filters, tags, onChange }: FilterFieldsProps) {
           })}
         </div>
       </FilterSection>
+      )}
 
       <FilterSection title="Khoảng giá">
         <PriceFields

@@ -14,6 +14,10 @@ import com.example.webApplication.Entity.Product;
 
 public interface ProductRepo extends JpaRepository<Product, Long>, JpaSpecificationExecutor<Product> {
 
+    /** Gia thap nhat va cao nhat cua san pham dang ban: mot dong [min, max], null neu chua co san pham. */
+    @Query("select min(p.basePrice), max(p.basePrice) from Product p where p.isActive = true")
+    List<Object[]> findActivePriceRange();
+
     boolean existsBySlugIgnoreCase(String slug);
 
     boolean existsBySlugIgnoreCaseAndIdNot(String slug, long id);
