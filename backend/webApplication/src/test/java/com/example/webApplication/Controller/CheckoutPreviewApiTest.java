@@ -96,7 +96,8 @@ class CheckoutPreviewApiTest {
             .andExpect(jsonPath("$.subtotal").value(300000.0))
             .andExpect(jsonPath("$.shippingFee").value(30000))
             .andExpect(jsonPath("$.discountAmount").value(0))
-            .andExpect(jsonPath("$.total").value(330000.0));
+            .andExpect(jsonPath("$.total").value(330000.0))
+            .andExpect(jsonPath("$.cartFingerprint").isNotEmpty());
     }
 
     @Test

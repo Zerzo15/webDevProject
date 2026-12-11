@@ -209,6 +209,41 @@ class OrderApiTest {
     }
 
     @Test
+    void swappedCartItemsWithSameTotalAreRejectedByFingerprint() throws Exception {
+        addToCart(an, shirt, 1);
+        String previewJson = mvc.perform(post("/api/checkout/preview")
+                .with(user(an).roles("CUSTOMER")).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{}"))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+        String staleFingerprint = previewJson.replaceAll(".*\"cartFingerprint\"\\s*:\\s*\"([^\"]+)\".*", "$1");
+
+        // Doi sang bien the khac co cung gia 150.000d -> tong van la 180.000d nhung gio da khac
+        jdbc.update("delete from cart_items where product_variant_id = ?", shirt);
+        addToCart(an, trousers, 1);
+
+        String bodyWithStaleFingerprint = order(null, "180000")
+            .replace("}", ",\"cartFingerprint\":\"" + staleFingerprint + "\"}");
+        place(an, "k-swap", bodyWithStaleFingerprint)
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.message").value("CART_CHANGED"));
+        assertThat(orderCount()).isZero();
+        assertThat(stock(trousers)).isEqualTo(5);
+
+        // Xem lai preview moi va dat voi fingerprint moi thi thanh cong
+        String freshPreview = mvc.perform(post("/api/checkout/preview")
+                .with(user(an).roles("CUSTOMER")).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{}"))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+        String freshFingerprint = freshPreview.replaceAll(".*\"cartFingerprint\"\\s*:\\s*\"([^\"]+)\".*", "$1");
+        String bodyWithFreshFingerprint = order(null, "180000")
+            .replace("}", ",\"cartFingerprint\":\"" + freshFingerprint + "\"}");
+        place(an, "k-swap", bodyWithFreshFingerprint).andExpect(status().isCreated());
+        assertThat(stock(trousers)).isEqualTo(4);
+    }
+
+    @Test
     void orderKeepsItsPriceWhenTheProductPriceChangesLater() throws Exception {
         addToCart(an, shirt, 1);
         long id = idOf(place(an, "k1", order(null, "180000")));

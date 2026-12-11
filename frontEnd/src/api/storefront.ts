@@ -29,3 +29,21 @@ export async function addToCart(variantId: number, quantity = 1): Promise<void> 
   await axiosClient.post('/cart/items', { variantId, quantity });
   window.dispatchEvent(new Event('cart:changed'));
 }
+
+export type ShippingPolicy = {
+  flatFee: number;
+  freeThreshold: number;
+};
+
+let cachedShippingPolicy: Promise<ShippingPolicy> | null = null;
+
+/** Chính sách phí ship từ server; nếu lỗi mạng thì dùng giá trị mặc định. */
+export function getShippingPolicy(): Promise<ShippingPolicy> {
+  if (!cachedShippingPolicy) {
+    cachedShippingPolicy = axiosClient
+      .get<ShippingPolicy>('/checkout/shipping-policy')
+      .then((response) => response.data)
+      .catch(() => ({ flatFee: 30000, freeThreshold: 500000 }));
+  }
+  return cachedShippingPolicy;
+}

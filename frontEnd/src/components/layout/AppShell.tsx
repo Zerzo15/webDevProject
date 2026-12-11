@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router';
 import { Menu, Search, ShoppingBag, X } from 'lucide-react';
+
+import { getShippingPolicy } from '../../api/storefront';
 
 import { useAuth } from '../../auth/AuthContext';
 import { AccountMenu } from './AccountMenu';
@@ -26,6 +28,11 @@ export function AppShell() {
   const { user } = useAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [freeThreshold, setFreeThreshold] = useState<number>(500000);
+
+  useEffect(() => {
+    void getShippingPolicy().then((policy) => setFreeThreshold(policy.freeThreshold));
+  }, []);
 
   const role = user?.role;
   const showCart = role === undefined || role === 'CUSTOMER';
@@ -35,7 +42,9 @@ export function AppShell() {
   return (
     <div className="min-h-screen flex flex-col bg-white text-neutral-900">
       <div className="bg-neutral-900 text-white text-center py-2 text-xs">
-        WELO LifeWear · Miễn phí giao hàng cho đơn từ 500.000đ
+        {freeThreshold > 0
+          ? `WELO LifeWear · Miễn phí giao hàng cho đơn từ ${freeThreshold.toLocaleString('vi-VN')}đ`
+          : 'WELO LifeWear · Thời trang tối giản cho mỗi ngày'}
       </div>
 
       <header className="sticky top-0 z-30 bg-white border-b border-neutral-200">

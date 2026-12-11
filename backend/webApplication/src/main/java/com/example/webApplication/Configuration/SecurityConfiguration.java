@@ -104,7 +104,8 @@ public class SecurityConfiguration {
             .requestMatchers(HttpMethod.GET,
                 "/api/products/**",
                 "/api/categories/**",
-                "/api/tags/**"
+                "/api/tags/**",
+                "/api/checkout/shipping-policy"
             ).permitAll()
 
             //order & inventory management (staff & admin)

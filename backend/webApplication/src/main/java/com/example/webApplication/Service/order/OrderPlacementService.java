@@ -42,6 +42,7 @@ import com.example.webApplication.Service.UserService;
 public class OrderPlacementService {
 
     private static final Pattern PHONE = Pattern.compile("^(0|\\+84)\\d{9}$");
+    private static final Pattern FINGERPRINT = Pattern.compile("^[0-9a-fA-F]{64}$");
     private static final int MAX_KEY = 64;
 
     private final UserService userService;
@@ -115,6 +116,10 @@ public class OrderPlacementService {
         // Kiem tra gio, ton, voucher va tinh tien; gio trong thi bao loi o day
         CheckoutService.Quote quote = checkoutService.quote(email, request.voucherId());
         OrderPricing pricing = quote.pricing();
+        if (request.cartFingerprint() != null && !request.cartFingerprint().isBlank()
+                && !quote.fingerprint().equals(request.cartFingerprint().trim())) {
+            throw new PriceChangedException("CART_CHANGED");
+        }
         if (pricing.total().compareTo(request.expectedTotal()) != 0) {
             throw new PriceChangedException();
         }
@@ -199,6 +204,10 @@ public class OrderPlacementService {
         }
         if (request.expectedTotal() == null) {
             throw new InvalidCheckoutException("expectedTotal is required");
+        }
+        if (request.cartFingerprint() != null
+                && !FINGERPRINT.matcher(request.cartFingerprint().trim()).matches()) {
+            throw new InvalidCheckoutException("cartFingerprint must be a 64-character hex string");
         }
     }
 

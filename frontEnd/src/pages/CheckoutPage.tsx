@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import axios from 'axios';
 import { Link } from 'react-router-dom';
 
 import { getApiErrorCode } from '../api/errorUtils';
@@ -21,12 +22,14 @@ import { money } from '../components/voucher/voucherText';
 const MESSAGES: Record<string, string> = {
   'Cart is empty': 'Giỏ hàng đang trống.',
   PRICE_CHANGED: 'Giá đã thay đổi. Hãy xem lại tổng tiền rồi đặt lại.',
+  CART_CHANGED: 'Giỏ hàng đã thay đổi. Hãy xem lại các sản phẩm và tổng tiền trước khi đặt lại.',
   VOUCHER_NOT_CLAIMED: 'Voucher này không còn trong ví của bạn.',
   VOUCHER_INACTIVE: 'Voucher đã ngừng áp dụng.',
   VOUCHER_NOT_STARTED: 'Voucher chưa đến ngày áp dụng.',
   VOUCHER_EXPIRED: 'Voucher đã hết hạn.',
   VOUCHER_USAGE_LIMIT_REACHED: 'Voucher đã hết lượt dùng.',
   VOUCHER_MIN_ORDER_NOT_MET: 'Đơn hàng chưa đạt mức tối thiểu của voucher.',
+  VOUCHER_SHIPPING_ALREADY_FREE: 'Đơn hàng đã được miễn phí giao hàng, không cần dùng voucher này.',
 };
 
 /** Hai lỗi này có câu tiếng Anh kèm id biến thể nên tra theo mã lỗi. */
@@ -53,6 +56,54 @@ function validate(shipping: Shipping): FieldErrors {
   return errors;
 }
 
+type StoredCheckoutKey = { key: string; fingerprint: string };
+
+// RequireAuth chỉ render CheckoutPage sau khi tải xong user nên user.id luôn có giá trị
+const checkoutKeyStorage = (userId: number | undefined) => `welo:checkout-key:${userId ?? 'anon'}`;
+
+function readStoredCheckoutKey(userId: number | undefined): StoredCheckoutKey | null {
+  try {
+    const raw = sessionStorage.getItem(checkoutKeyStorage(userId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredCheckoutKey>;
+    if (typeof parsed.key === 'string' && typeof parsed.fingerprint === 'string') {
+      return { key: parsed.key, fingerprint: parsed.fingerprint };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/** Chỉ dùng lại idempotency key khi fingerprint giỏ hàng trùng khớp; đổi giỏ thì tạo key mới. */
+function resolveIdempotencyKey(userId: number | undefined, fingerprint: string): string {
+  const saved = readStoredCheckoutKey(userId);
+  if (saved && saved.fingerprint === fingerprint) {
+    return saved.key;
+  }
+  const created = newIdempotencyKey();
+  try {
+    sessionStorage.setItem(checkoutKeyStorage(userId), JSON.stringify({ key: created, fingerprint }));
+  } catch {
+    // ignore storage access issues
+  }
+  return created;
+}
+
+function clearIdempotencyKey(userId: number | undefined): void {
+  try {
+    sessionStorage.removeItem(checkoutKeyStorage(userId));
+  } catch {
+    // ignore storage access issues
+  }
+}
+
+const isUncertainNetworkError = (cause: unknown): boolean =>
+  !axios.isAxiosError(cause)
+  || !cause.response
+  || cause.response.status === 408
+  || cause.response.status >= 500;
+
 /** Xem trước đơn, chọn voucher, chọn cách thanh toán và đặt hàng. */
 export function CheckoutPage() {
   const { user } = useAuth();
@@ -68,13 +119,13 @@ export function CheckoutPage() {
   });
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [placing, setPlacing] = useState(false);
+  const [uncertainSubmission, setUncertainSubmission] = useState(false);
   const [placed, setPlaced] = useState<PlacedOrder | null>(null);
   const [methods, setMethods] = useState<PaymentMethod[]>(['COD']);
   const [method, setMethod] = useState<PaymentMethod>('COD');
-  // Một lần vào trang là một lần mua: bấm lại sau khi rớt mạng vẫn dùng key cũ
-  const [idempotencyKey] = useState(newIdempotencyKey);
   // Chặn cú bấm thứ hai đến trước khi nút kịp bị khóa
   const sending = useRef(false);
+  const hasPendingKey = useMemo(() => readStoredCheckoutKey(user?.id) !== null, [user?.id]);
 
   const loadVouchers = useCallback(
     () => getMyVouchers()
@@ -96,6 +147,7 @@ export function CheckoutPage() {
   const select = async (voucherId: number | null) => {
     setBusy(true);
     setError(null);
+    setUncertainSubmission(false);
     try {
       setPreview(await previewCheckout(voucherId));
     } catch (cause) {
@@ -129,19 +181,32 @@ export function CheckoutPage() {
     sending.current = true;
     setPlacing(true);
     setError(null);
+    const idempotencyKey = resolveIdempotencyKey(user?.id, preview.cartFingerprint);
     try {
-      setPlaced(await placeOrder({
+      const order = await placeOrder({
         recipientName: shipping.recipientName.trim(),
         phone: normalizePhone(shipping.phone),
         address: shipping.address.trim(),
         note: shipping.note.trim() || null,
         voucherId: preview.voucherId,
         expectedTotal: preview.total,
+        cartFingerprint: preview.cartFingerprint,
         paymentMethod: method,
-      }, idempotencyKey));
+      }, idempotencyKey);
+      clearIdempotencyKey(user?.id);
+      setUncertainSubmission(false);
+      setPlaced(order);
+      window.dispatchEvent(new Event('cart:changed'));
     } catch (cause) {
-      setError(explain(cause, 'Chưa đặt được hàng. Hãy thử lại.'));
-      await refreshPreview(preview.voucherId);
+      if (isUncertainNetworkError(cause)) {
+        // Không gọi refreshPreview: nếu server đã tạo đơn và xóa giỏ, tải lại preview sẽ làm mất nút xác minh
+        setUncertainSubmission(true);
+        setError('Mất kết nối trong khi đặt hàng. Hãy bấm "Kiểm tra & thử lại" để xác minh — hệ thống sẽ không tạo đơn trùng.');
+      } else {
+        setUncertainSubmission(false);
+        setError(explain(cause, 'Chưa đặt được hàng. Hãy thử lại.'));
+        await refreshPreview(preview.voucherId);
+      }
     } finally {
       sending.current = false;
       setPlacing(false);
@@ -191,7 +256,17 @@ export function CheckoutPage() {
       {!preview && error && <p role="alert" className="text-sm text-red-600">{error}</p>}
       {busy && !preview && <Spinner />}
       {!busy && !preview && (
-        <Link to="/cart" className="inline-flex min-h-[44px] items-center underline">Về giỏ hàng</Link>
+        <div className="space-y-2">
+          {hasPendingKey && (
+            <p className="text-sm text-neutral-600">
+              Nếu bạn vừa bấm đặt hàng trước khi tải lại trang, đơn hàng có thể đã được tạo.
+            </p>
+          )}
+          <div className="flex flex-wrap gap-x-6">
+            <Link to="/orders" className="inline-flex min-h-[44px] items-center underline">Xem đơn hàng của tôi</Link>
+            <Link to="/cart" className="inline-flex min-h-[44px] items-center underline">Về giỏ hàng</Link>
+          </div>
+        </div>
       )}
       {preview && (
         <>
@@ -250,7 +325,13 @@ export function CheckoutPage() {
             {/* Đặt cạnh nút: khách đang ở cuối trang vẫn thấy vì sao đơn bị từ chối */}
             {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
             <Button type="submit" className="w-full" disabled={busy || placing}>
-              {placing ? 'Đang đặt hàng…' : method === 'BANK_TRANSFER' ? `Đặt hàng và lấy mã QR (${money(preview.total)})` : `Đặt hàng (${money(preview.total)})`}
+              {placing
+                ? (uncertainSubmission ? 'Đang kiểm tra đơn hàng…' : 'Đang đặt hàng…')
+                : uncertainSubmission
+                  ? 'Kiểm tra & thử lại'
+                  : method === 'BANK_TRANSFER'
+                    ? `Đặt hàng và lấy mã QR (${money(preview.total)})`
+                    : `Đặt hàng (${money(preview.total)})`}
             </Button>
           </form>
         </>
