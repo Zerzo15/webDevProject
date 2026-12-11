@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink, Outlet } from 'react-router';
+import { Link, NavLink, Outlet, useLocation, useNavigationType } from 'react-router';
 import { Menu, Search, ShoppingBag, X } from 'lucide-react';
 
 import { getShippingPolicy } from '../../api/storefront';
@@ -26,6 +26,8 @@ function navItemsFor(role: string | undefined): NavItem[] {
 
 export function AppShell() {
   const { user } = useAuth();
+  const location = useLocation();
+  const navigationType = useNavigationType();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [freeThreshold, setFreeThreshold] = useState<number>(500000);
@@ -33,6 +35,12 @@ export function AppShell() {
   useEffect(() => {
     void getShippingPolicy().then((policy) => setFreeThreshold(policy.freeThreshold));
   }, []);
+
+  useEffect(() => {
+    if (navigationType !== 'POP') {
+      window.scrollTo(0, 0);
+    }
+  }, [location.pathname, navigationType]);
 
   const role = user?.role;
   const showCart = role === undefined || role === 'CUSTOMER';
