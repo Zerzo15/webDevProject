@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -358,12 +359,15 @@ class SecurityConfigurationTest {
     }
 
     @Test
-    void staffCanListProductImagesWhileOnlyAdminCanWriteThem() throws Exception {
+    void anyoneCanListProductImagesWhileOnlyAdminCanWriteThem() throws Exception {
         when(imageStorageService.list(1L)).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/products/1/images"))
+            .andExpect(status().isOk());
 
         mockMvc.perform(get("/api/products/1/images")
                 .with(user("customer@welo.vn").roles("CUSTOMER")))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isOk());
 
         mockMvc.perform(get("/api/products/1/images")
                 .with(user("staff@welo.vn").roles("STAFF")))
@@ -374,7 +378,7 @@ class SecurityConfigurationTest {
                 .with(csrf()))
             .andExpect(status().isForbidden());
 
-        mockMvc.perform(post("/api/products/1/images")
+        mockMvc.perform(multipart("/api/products/1/images")
                 .with(user("admin@welo.vn").roles("ADMIN"))
                 .with(csrf()))
             .andExpect(status().isBadRequest());
