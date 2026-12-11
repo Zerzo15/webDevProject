@@ -26,8 +26,13 @@ export function LoginPage() {
   const [needsVerification, setNeedsVerification] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const from = state?.from;
+  const redirectTarget = from?.pathname && from.pathname !== '/login'
+    ? `${from.pathname}${from.search ?? ''}${from.hash ?? ''}`
+    : '/';
+
   if (!authLoading && isAuthenticated) {
-    return <Navigate to="/profile" replace />;
+    return <Navigate to={redirectTarget} replace />;
   }
 
   const validatePassword = (value: string): string | undefined => {
@@ -65,11 +70,7 @@ export function LoginPage() {
 
     try {
       await setAuthenticatedToken(token);
-      const from = state?.from;
-      const target = from?.pathname && from.pathname !== '/login'
-        ? `${from.pathname}${from.search ?? ''}${from.hash ?? ''}`
-        : '/';
-      navigate(target, { replace: true });
+      navigate(redirectTarget, { replace: true });
     } catch {
       setAccessToken(null);
       setServerError('Đăng nhập thành công nhưng không thể tải thông tin tài khoản. Vui lòng thử lại.');
