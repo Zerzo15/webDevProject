@@ -84,22 +84,26 @@ public class SepayWebhookService {
             log.info("SePay: transaction {} matches no bank transfer order, ignored", request.id());
             return false;
         }
+        return markPaidIfDue(order, request.transferAmount(), "SePay #" + request.id());
+    }
+
+    /** Dung chung cho webhook ngan hang va IPN cong thanh toan; true khi don vua chuyen sang da thanh toan. */
+    public boolean markPaidIfDue(Order order, BigDecimal paidAmount, String paidBy) {
         if (PaymentMethods.PAID.equals(order.getPaymentStatus())) {
             return false;
         }
         if (order.getStatus() == OrderStatus.CANCELLED || order.getStatus() == OrderStatus.RETURNING) {
-            log.warn("SePay: transaction {} paid cancelled order {}, needs a manual refund", request.id(), order.getId());
+            log.warn("{} paid cancelled order {}, needs a manual refund", paidBy, order.getId());
             return false;
         }
         BigDecimal total = order.getTotalAmount();
-        if (request.transferAmount().compareTo(total) < 0) {
-            log.warn("SePay: transaction {} paid {} but order {} needs {}", request.id(),
-                request.transferAmount(), order.getId(), total);
+        if (paidAmount.compareTo(total) < 0) {
+            log.warn("{} paid {} but order {} needs {}", paidBy, paidAmount, order.getId(), total);
             return false;
         }
         order.setPaymentStatus(PaymentMethods.PAID);
         order.setPaidAt(Instant.now());
-        order.setPaidBy("SePay #" + request.id());
+        order.setPaidBy(paidBy);
         orderRepo.save(order);
         return true;
     }
