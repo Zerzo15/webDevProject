@@ -239,6 +239,31 @@ export const getPaymentMethods = async () =>
 export const getPaymentInfo = async (orderId: number) =>
   (await axiosClient.get<PaymentInfo>(`/orders/${orderId}/payment`)).data;
 
+/** Form đã ký để chuyển khách sang trang thanh toán SePay. */
+export type SepayCheckout = {
+  action: string;
+  fields: Record<string, string>;
+};
+
+export const createSepayCheckout = async (orderId: number) =>
+  (await axiosClient.post<SepayCheckout>(`/orders/${orderId}/sepay-checkout`)).data;
+
+/** SePay yêu cầu trình duyệt POST form (không phải gọi AJAX), nên tạo form ẩn rồi gửi đi. */
+export const submitSepayCheckout = (checkout: SepayCheckout) => {
+  const form = document.createElement('form');
+  form.method = 'POST';
+  form.action = checkout.action;
+  Object.entries(checkout.fields).forEach(([name, value]) => {
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = name;
+    input.value = value;
+    form.appendChild(input);
+  });
+  document.body.appendChild(form);
+  form.submit();
+};
+
 /** Nhân viên xác nhận đã thấy tiền vào tài khoản. */
 export const confirmPayment = async (orderId: number) =>
   (await axiosClient.post<OrderDetail>(`/admin/orders/${orderId}/confirm-payment`)).data;
