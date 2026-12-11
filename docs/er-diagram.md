@@ -2,6 +2,10 @@
 
 Generated from Flyway schema migrations (`V1__init_schema.sql` through `V7__voucher_code_not_unique.sql`).
 
+The Mermaid source is the editable diagram. Its exported handoff image is [er-diagram.svg](er-diagram.svg).
+
+![WELO ER diagram](er-diagram.svg)
+
 ```mermaid
 erDiagram
     USERS ||--o| BODY_PROFILE : "1-1"
@@ -43,6 +47,6 @@ erDiagram
   - `V5`: Adds `orders.recipient_name`, `recipient_phone`, `note`, and `RETURNING` status on `orders` / `order_status_history`.
   - `V6`: Adds `inventory_adjustments` audit history for manual stock changes.
   - `V7`: Drops the `UNIQUE` index on `vouchers.code` so vouchers are identified by `id` and campaign codes can be reused across campaigns; strips legacy `__deleted_<id>` suffixes.
-- **Schema Compliance (`TR-C1`):** 17 core tables + 3 junction tables (`product_tags`, `cart_items`, `order_items`), well above the minimum 6–8 core tables, 2 junction tables, and 50+ columns.
+- **Schema Compliance (`TR-C1`):** 21 tables across migrations V1–V7, including the junction tables `product_tags`, `cart_items`, and `order_items`; this exceeds the minimum entity, junction-table, and column requirements.
 - **3NF & Intentional Denormalization (`FR-4.5`):** `order_items.unit_price`, `orders.shipping_address_text`, `orders.recipient_name`, and `orders.recipient_phone` snapshot checkout values at order placement time so historical orders remain immutable when catalog prices or user profiles change.
 - **Soft delete & Auditing:** Core entities include `created_at`, `created_by`, `updated_at`, `updated_by`, `deleted_at`, `deleted_by`.
