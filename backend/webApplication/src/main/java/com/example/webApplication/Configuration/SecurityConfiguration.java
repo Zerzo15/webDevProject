@@ -60,7 +60,8 @@ public class SecurityConfiguration {
                 "/api/user/register",
                 "/api/user/verify-email",
                 "/api/user/resend-verification",
-                "/api/user/refresh-token"
+                "/api/user/refresh-token",
+                "/api/payments/sepay-webhook"
             )
         );
 
@@ -93,7 +94,8 @@ public class SecurityConfiguration {
                 "/api/user/refresh-token",
                 "/api/user/logout",
                 "/api/user/verify-email",
-                "/api/user/resend-verification"
+                "/api/user/resend-verification",
+                "/api/payments/sepay-webhook"
             ).permitAll()
 
             //public catalog read

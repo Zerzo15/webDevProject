@@ -41,7 +41,8 @@ import com.example.webApplication.Repository.UserRepo;
     "app.payment.bank.bin=970415",
     "app.payment.bank.account-no=1234567890",
     "app.payment.bank.account-name=TEST SHOP",
-    "app.payment.bank.name=VietinBank"
+    "app.payment.bank.name=VietinBank",
+    "app.payment.sepay.api-key=test-sepay-key"
 })
 class OrderBankTransferApiTest {
 
@@ -92,6 +93,55 @@ class OrderBankTransferApiTest {
         userIds.forEach(id -> jdbc.update("delete from users where id = ?", id));
         jdbc.update("delete from product_variants where product_id = ?", product.getId());
         jdbc.update("delete from products where id = ?", product.getId());
+    }
+
+    private ResultActions webhook(String key, String json) throws Exception {
+        var request = post("/api/payments/sepay-webhook").contentType(MediaType.APPLICATION_JSON).content(json);
+        return mvc.perform(key == null ? request : request.header("Authorization", "Apikey " + key));
+    }
+
+    private String transaction(long txId, String type, String amount, String content) {
+        return "{\"id\":" + txId + ",\"accountNumber\":\"1234567890\",\"transferType\":\"" + type
+            + "\",\"transferAmount\":" + amount + ",\"content\":\"" + content + "\",\"unknownField\":1}";
+    }
+
+    @Test
+    void sepayWebhookMarksTheOrderPaidWhenTheMoneyArrives() throws Exception {
+        long id = placeAndGetId("BANK_TRANSFER");
+
+        webhook("test-sepay-key", transaction(9001, "in", "180000", "NGUYEN VAN A chuyen tien WELO" + id + " FT123"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.matched").value(true));
+
+        mvc.perform(get("/api/orders/" + id + "/payment").with(user(customer).roles("CUSTOMER")))
+            .andExpect(jsonPath("$.paymentStatus").value("PAID"));
+        assertThat(jdbc.queryForObject("select paid_by from orders where id = ?", String.class, id))
+            .isEqualTo("SePay #9001");
+
+        // Gui lai cung thong bao: van 200, khong ghi de
+        webhook("test-sepay-key", transaction(9002, "in", "180000", "WELO" + id))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.matched").value(false));
+        assertThat(jdbc.queryForObject("select paid_by from orders where id = ?", String.class, id))
+            .isEqualTo("SePay #9001");
+    }
+
+    @Test
+    void sepayWebhookRejectsAWrongOrMissingKey() throws Exception {
+        long id = placeAndGetId("BANK_TRANSFER");
+        webhook("wrong-key", transaction(9003, "in", "180000", "WELO" + id)).andExpect(status().isUnauthorized());
+        webhook(null, transaction(9003, "in", "180000", "WELO" + id)).andExpect(status().isUnauthorized());
+        assertThat(jdbc.queryForObject("select payment_status from orders where id = ?", String.class, id))
+            .isEqualTo("UNPAID");
+    }
+
+    @Test
+    void sepayWebhookIgnoresShortPaymentsOutgoingMoneyAndUnknownCodes() throws Exception {
+        long id = placeAndGetId("BANK_TRANSFER");
+        webhook("test-sepay-key", transaction(9004, "in", "179000", "WELO" + id)).andExpect(jsonPath("$.matched").value(false));
+        webhook("test-sepay-key", transaction(9005, "out", "180000", "WELO" + id)).andExpect(jsonPath("$.matched").value(false));
+        webhook("test-sepay-key", transaction(9006, "in", "180000", "khong co ma don")).andExpect(jsonPath("$.matched").value(false));
+        webhook("test-sepay-key", transaction(9007, "in", "180000", "WELO999999999")).andExpect(jsonPath("$.matched").value(false));
+        assertThat(jdbc.queryForObject("select payment_status from orders where id = ?", String.class, id))
+            .isEqualTo("UNPAID");
     }
 
     @Test
