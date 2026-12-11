@@ -35,7 +35,6 @@ type CachedListState = {
   page: number;
   products: Product[];
   totalElements: number;
-  scrollY: number;
 };
 
 const listCache = new Map<string, CachedListState>();
@@ -137,28 +136,6 @@ export function ProductListPage() {
   }, []);
 
   useEffect(() => {
-    if (initialCache?.scrollY) {
-      window.requestAnimationFrame(() => window.scrollTo(0, initialCache.scrollY));
-    }
-    // only restore scroll on initial POP mount
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    const saveScroll = () => {
-      const existing = listCache.get(queryKey);
-      if (existing) {
-        existing.scrollY = window.scrollY;
-      }
-    };
-    window.addEventListener('scroll', saveScroll, { passive: true });
-    return () => {
-      saveScroll();
-      window.removeEventListener('scroll', saveScroll);
-    };
-  }, [queryKey]);
-
-  useEffect(() => {
     let cancelled = false;
     const current = readFilters(new URLSearchParams(queryKey));
     const baseQuery = {
@@ -192,7 +169,6 @@ export function ProductListPage() {
             page: revalidateMaxPage,
             products: fresh,
             totalElements: total,
-            scrollY: window.scrollY,
           });
         } catch {
           // Keep restored cache if background revalidation fails
@@ -212,7 +188,6 @@ export function ProductListPage() {
           page,
           products: next,
           totalElements: response.totalElements,
-          scrollY: window.scrollY,
         });
       } catch (loadError) {
         if (!cancelled) setError(readApiError(loadError).message);
