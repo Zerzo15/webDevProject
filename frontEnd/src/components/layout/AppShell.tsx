@@ -28,8 +28,8 @@ export function AppShell() {
           </button>
 
           {/* WELO Logo */}
-          <Link to="/" className="bg-[#e60012] text-white font-bold text-xs leading-none w-11 h-11 grid place-items-center tracking-wider shrink-0">
-            WE<br />LO
+          <Link to="/" className="w-11 h-11 shrink-0 block">
+            <img src="/welo-logo.webp" alt="WELO" className="w-11 h-11 object-cover" />
           </Link>
 
           {/* Desktop Nav */}
@@ -61,7 +61,7 @@ export function AppShell() {
           <div className="fixed inset-0 bg-black/40" onClick={() => setDrawerOpen(false)} />
           <div className="relative bg-white w-72 max-w-[80vw] h-full p-5 flex flex-col gap-2 z-10">
             <div className="flex items-center justify-between pb-4 border-b border-neutral-200">
-              <span className="font-bold text-lg">WELO</span>
+              <img src="/welo-logo.webp" alt="WELO" className="w-9 h-9 object-cover" />
               <button onClick={() => setDrawerOpen(false)} aria-label="Đóng menu" className="min-w-[44px] min-h-[44px] grid place-items-center">
                 <X className="w-6 h-6" />
               </button>
