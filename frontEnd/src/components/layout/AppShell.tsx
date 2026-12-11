@@ -10,9 +10,10 @@ import { WeloLogo } from './WeloLogo';
 
 type NavItem = { to: string; label: string };
 
-/** Menu theo vai trò: khách và customer chỉ thấy Sản phẩm; staff và admin thấy thêm lối vào khu làm việc. */
+/** Menu theo vai trò: khách chỉ thấy Sản phẩm; customer thấy thêm Voucher; staff và admin thấy thêm lối vào khu làm việc. */
 function navItemsFor(role: string | undefined): NavItem[] {
   const items: NavItem[] = [{ to: '/products', label: 'Sản phẩm' }];
+  if (role === 'CUSTOMER') items.push({ to: '/vouchers', label: 'Voucher' });
   if (role === 'STAFF') items.push({ to: '/staff/orders', label: 'Xử lý đơn' });
   if (role === 'ADMIN') {
     items.push({ to: '/admin/products', label: 'Quản trị' });
