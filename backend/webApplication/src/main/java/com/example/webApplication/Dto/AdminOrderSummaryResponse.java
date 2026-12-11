@@ -14,6 +14,7 @@ public record AdminOrderSummaryResponse(
     String recipientName,
     BigDecimal total,
     String paymentMethod,
+    String paymentStatus,
     long itemCount
 ) {
 }

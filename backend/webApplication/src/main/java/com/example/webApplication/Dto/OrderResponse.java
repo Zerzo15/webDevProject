@@ -17,6 +17,8 @@ public record OrderResponse(
     String address,
     String note,
     String paymentMethod,
+    String paymentStatus,
+    Instant paidAt,
     String trackingCode,
     List<Line> items,
     BigDecimal subtotal,

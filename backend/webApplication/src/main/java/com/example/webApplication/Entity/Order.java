@@ -44,6 +44,15 @@ public class Order extends Auditable {
     @Column(name = "payment_method", nullable = false, length = 50)
     private String paymentMethod = "COD";
 
+    @Column(name = "payment_status", nullable = false, length = 20)
+    private String paymentStatus = "UNPAID";
+
+    @Column(name = "paid_at")
+    private java.time.Instant paidAt;
+
+    @Column(name = "paid_by", length = 150)
+    private String paidBy;
+
     @Column(name = "shipping_address_text", nullable = false, columnDefinition = "TEXT")
     private String shippingAddressText;
 
@@ -80,6 +89,12 @@ public class Order extends Auditable {
     public void setStatus(OrderStatus status) { this.status = status; }
     public String getPaymentMethod() { return paymentMethod; }
     public void setPaymentMethod(String paymentMethod) { this.paymentMethod = paymentMethod; }
+    public String getPaymentStatus() { return paymentStatus; }
+    public void setPaymentStatus(String paymentStatus) { this.paymentStatus = paymentStatus; }
+    public java.time.Instant getPaidAt() { return paidAt; }
+    public void setPaidAt(java.time.Instant paidAt) { this.paidAt = paidAt; }
+    public String getPaidBy() { return paidBy; }
+    public void setPaidBy(String paidBy) { this.paidBy = paidBy; }
     public String getShippingAddressText() { return shippingAddressText; }
     public void setShippingAddressText(String shippingAddressText) { this.shippingAddressText = shippingAddressText; }
     public String getRecipientName() { return recipientName; }

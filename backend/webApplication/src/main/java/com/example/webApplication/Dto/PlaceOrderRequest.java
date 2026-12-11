@@ -12,6 +12,8 @@ public record PlaceOrderRequest(
     String address,
     String note,
     Long voucherId,
-    BigDecimal expectedTotal
+    BigDecimal expectedTotal,
+    /** COD hoac BANK_TRANSFER; bo trong thi coi la COD. */
+    String paymentMethod
 ) {
 }
