@@ -8,13 +8,20 @@ export type PlaceOrderBody = {
   voucherId: number | null;
   /** Tổng khách đang nhìn; server tính lại và từ chối nếu khác. */
   expectedTotal: number;
+  /** COD (mặc định) hoặc BANK_TRANSFER. */
+  paymentMethod?: PaymentMethod;
 };
+
+export type PaymentMethod = 'COD' | 'BANK_TRANSFER';
+export type PaymentStatus = 'UNPAID' | 'PAID';
 
 export type PlacedOrder = {
   id: number;
   total: number;
   recipientName: string;
   address: string;
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
 };
 
 /** Gửi lại cùng một key thì server trả đơn đã tạo, không tạo đơn thứ hai. */
@@ -88,6 +95,8 @@ export type OrderDetail = {
   address: string;
   note: string | null;
   paymentMethod: string;
+  paymentStatus: PaymentStatus;
+  paidAt: string | null;
   trackingCode: string | null;
   items: OrderLine[];
   subtotal: number;
@@ -107,6 +116,7 @@ export type AdminOrderSummary = {
   recipientName: string;
   total: number;
   paymentMethod: string;
+  paymentStatus: PaymentStatus;
   itemCount: number;
 };
 
@@ -203,3 +213,32 @@ export const listStockAdjustments = async (variantId: number, page: number, size
   (await axiosClient.get<OrderPage<StockAdjustment>>(
     `/admin/inventory/${variantId}/adjustments?page=${page}&size=${size}`,
   )).data;
+
+// ---------------------------------------------------------------------------
+// Thanh toán chuyển khoản
+// ---------------------------------------------------------------------------
+
+export type PaymentInfo = {
+  orderId: number;
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
+  paidAt: string | null;
+  amount: number;
+  bankName: string;
+  accountNo: string;
+  accountName: string;
+  transferContent: string;
+  /** Chuỗi để vẽ mã QR VietQR. */
+  qrPayload: string;
+};
+
+/** Cách thanh toán đang mở; chuyển khoản chỉ có khi shop đã cấu hình tài khoản nhận tiền. */
+export const getPaymentMethods = async () =>
+  (await axiosClient.get<PaymentMethod[]>('/checkout/payment-methods')).data;
+
+export const getPaymentInfo = async (orderId: number) =>
+  (await axiosClient.get<PaymentInfo>(`/orders/${orderId}/payment`)).data;
+
+/** Nhân viên xác nhận đã thấy tiền vào tài khoản. */
+export const confirmPayment = async (orderId: number) =>
+  (await axiosClient.post<OrderDetail>(`/admin/orders/${orderId}/confirm-payment`)).data;

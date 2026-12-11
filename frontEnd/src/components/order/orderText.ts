@@ -52,5 +52,9 @@ export function describeReason(stored: string | null): string | null {
 
 export const formatDateTime = (value: string): string => new Date(value).toLocaleString('vi-VN');
 
-export const PAYMENT_LABEL: Record<string, string> = { COD: 'Thanh toán khi nhận hàng (COD)' };
+export const PAYMENT_LABEL: Record<string, string> = {
+  COD: 'Thanh toán khi nhận hàng (COD)',
+  BANK_TRANSFER: 'Chuyển khoản ngân hàng',
+};
+export const PAYMENT_STATUS_LABEL: Record<string, string> = { UNPAID: 'Chưa thanh toán', PAID: 'Đã thanh toán' };
 export const paymentLabel = (method: string): string => PAYMENT_LABEL[method] ?? method;

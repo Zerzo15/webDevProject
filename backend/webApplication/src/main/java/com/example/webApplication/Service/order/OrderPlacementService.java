@@ -58,12 +58,13 @@ public class OrderPlacementService {
     private final VoucherUsageRepo voucherUsageRepo;
     private final OrderViewService orderViews;
     private final ApplicationEventPublisher events;
+    private final BankTransferConfig bankTransfer;
 
     public OrderPlacementService(UserService userService, CartRepo cartRepo, CartItemRepo cartItemRepo,
             CheckoutService checkoutService, InventoryService inventoryService, OrderRepo orderRepo,
             OrderItemRepo orderItemRepo, OrderStatusHistoryRepo historyRepo, ProductVariantRepo variantRepo,
             VoucherRepo voucherRepo, UserVoucherRepo userVoucherRepo, VoucherUsageRepo voucherUsageRepo,
-            OrderViewService orderViews, ApplicationEventPublisher events) {
+            OrderViewService orderViews, ApplicationEventPublisher events, BankTransferConfig bankTransfer) {
         this.userService = userService;
         this.cartRepo = cartRepo;
         this.cartItemRepo = cartItemRepo;
@@ -78,6 +79,7 @@ public class OrderPlacementService {
         this.voucherUsageRepo = voucherUsageRepo;
         this.orderViews = orderViews;
         this.events = events;
+        this.bankTransfer = bankTransfer;
     }
 
     /** created = false khi day la yeu cau gui lai: tra ve don da tao truoc do. */
@@ -95,6 +97,10 @@ public class OrderPlacementService {
     public Placed place(String email, String idempotencyKey, PlaceOrderRequest request) {
         String key = requireKey(idempotencyKey);
         requireValid(request);
+        String paymentMethod = PaymentMethods.normalize(request.paymentMethod());
+        if (PaymentMethods.BANK_TRANSFER.equals(paymentMethod) && !bankTransfer.enabled()) {
+            throw new InvalidCheckoutException("Bank transfer is not available");
+        }
 
         User user = userService.getByEmail(email);
         Cart cart = cartRepo.lockByUserId(user.getId()).orElse(null);
@@ -121,7 +127,7 @@ public class OrderPlacementService {
             .sorted(Comparator.comparingLong(CartItemResponse::variantId))
             .forEach(item -> inventoryService.decrease(item.variantId(), item.quantity()));
 
-        Order order = orderRepo.save(newOrder(user, storedKey, request, pricing));
+        Order order = orderRepo.save(newOrder(user, storedKey, request, pricing, paymentMethod));
         for (CartItemResponse item : quote.items()) {
             OrderItem line = new OrderItem();
             line.setOrder(order);
@@ -153,11 +159,13 @@ public class OrderPlacementService {
         }
     }
 
-    private static Order newOrder(User user, String storedKey, PlaceOrderRequest request, OrderPricing pricing) {
+    private static Order newOrder(User user, String storedKey, PlaceOrderRequest request, OrderPricing pricing,
+                                  String paymentMethod) {
         Order order = new Order();
         order.setUser(user);
         order.setVoucher(pricing.voucher());
         order.setStatus(OrderStatus.PENDING_CONFIRMATION);
+        order.setPaymentMethod(paymentMethod);
         order.setIdempotencyKey(storedKey);
         order.setRecipientName(request.recipientName().trim());
         order.setRecipientPhone(request.phone().trim());

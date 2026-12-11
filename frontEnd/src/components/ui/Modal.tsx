@@ -20,16 +20,17 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
 }
 
 export function ConfirmDialog({
-  open, onClose, onConfirm, title, message, confirmText = 'Xác nhận', isLoading,
+  open, onClose, onConfirm, title, message, confirmText = 'Xác nhận', isLoading, confirmVariant = 'danger',
 }: {
   open: boolean; onClose: () => void; onConfirm: () => void; title: string; message: string; confirmText?: string; isLoading?: boolean;
+  confirmVariant?: 'danger' | 'primary';
 }) {
   return (
     <Modal open={open} onClose={onClose} title={title}>
       <p className="text-sm text-neutral-600 mb-6">{message}</p>
       <div className="flex justify-end gap-3">
         <Button variant="secondary" onClick={onClose} disabled={isLoading}>Hủy</Button>
-        <Button variant="danger" onClick={onConfirm} isLoading={isLoading}>{confirmText}</Button>
+        <Button variant={confirmVariant} onClick={onConfirm} isLoading={isLoading}>{confirmText}</Button>
       </div>
     </Modal>
   );

@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 
 import { getApiErrorMessage } from '../../api/errorUtils';
 import {
+  confirmPayment,
   getAdminOrder,
   getCancelReasons,
   receiveReturnedOrder,
@@ -13,6 +14,7 @@ import {
   type TransitionBody,
 } from '../../api/orderApi';
 import { OrderLines, OrderTotals, RecipientBlock } from '../../components/order/OrderSummaryBlocks';
+import { money } from '../../components/voucher/voucherText';
 import { OrderTimeline } from '../../components/order/OrderTimeline';
 import { STATUS_COLOR, STATUS_LABEL, formatDateTime, reasonLabel } from '../../components/order/orderText';
 import { Button } from '../../components/ui/Button';
@@ -41,6 +43,7 @@ export function StaffOrderDetailPage() {
   const [reasonCode, setReasonCode] = useState('');
   const [note, setNote] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
+  const [payOpen, setPayOpen] = useState(false);
 
   const load = useCallback(async () => {
     if (!Number.isInteger(orderId) || orderId <= 0) {
@@ -63,6 +66,22 @@ export function StaffOrderDetailPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- tải dữ liệu khi vào trang
     void load();
   }, [load]);
+
+  /** Nhân viên đã thấy tiền chuyển khoản vào tài khoản. */
+  const markPaid = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const order = await confirmPayment(orderId);
+      setDetail((current) => (current ? { ...current, order } : current));
+      setPayOpen(false);
+    } catch (cause) {
+      setPayOpen(false);
+      setError(getApiErrorMessage(cause, 'Không xác nhận được thanh toán.'));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const open = async (next: Action) => {
     setError(null);
@@ -169,6 +188,20 @@ export function StaffOrderDetailPage() {
 
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
 
+      {order.paymentMethod === 'BANK_TRANSFER' && order.paymentStatus === 'UNPAID'
+        && status !== 'CANCELLED' && status !== 'RETURNING' && (
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4">
+          <div className="text-sm text-amber-900">
+            <p className="font-semibold">Chờ khách chuyển khoản {money(order.total)}</p>
+            <p>
+              Nội dung chuyển khoản: <span className="font-mono">WELO{order.id}</span>.
+              Chỉ bấm khi bạn đã thấy tiền vào tài khoản.
+            </p>
+          </div>
+          <Button onClick={() => setPayOpen(true)} disabled={busy}>Đã nhận tiền</Button>
+        </section>
+      )}
+
       <div className="flex flex-wrap gap-3">
         {status === 'PENDING_CONFIRMATION' && (
           <Button onClick={() => void open('confirm')} disabled={busy}>Xác nhận đơn</Button>
@@ -208,6 +241,17 @@ export function StaffOrderDetailPage() {
         <h2 className="text-lg font-semibold">Lịch sử đơn hàng</h2>
         <OrderTimeline history={order.history} />
       </section>
+
+      <ConfirmDialog
+        open={payOpen}
+        onClose={() => setPayOpen(false)}
+        onConfirm={() => void markPaid()}
+        title="Đã nhận tiền chuyển khoản?"
+        message={`Xác nhận shop đã nhận ${money(order.total)} cho đơn #${order.id}. Khách sẽ thấy dấu tích xanh "Thanh toán thành công".`}
+        confirmText="Đã nhận tiền"
+        confirmVariant="primary"
+        isLoading={busy}
+      />
 
       <ConfirmDialog
         open={action === 'confirm'}

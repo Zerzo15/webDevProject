@@ -92,7 +92,7 @@ public class OrderViewService {
             .orElse(null);
         return new OrderResponse(order.getId(), order.getStatus(), order.getCreatedAt(),
             order.getRecipientName(), order.getRecipientPhone(), order.getShippingAddressText(), order.getNote(),
-            order.getPaymentMethod(), order.getTrackingCode(), lines, subtotal, order.getShippingFee(),
+            order.getPaymentMethod(), order.getPaymentStatus(), order.getPaidAt(), order.getTrackingCode(), lines, subtotal, order.getShippingFee(),
             voucherCode, order.getDiscountAmount(), order.getShippingDiscount(), order.getTotalAmount(), history);
     }
 

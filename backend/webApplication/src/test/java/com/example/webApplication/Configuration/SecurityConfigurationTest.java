@@ -72,6 +72,7 @@ import com.example.webApplication.Service.RefreshTokenService;
 import com.example.webApplication.Service.UserService;
 import com.example.webApplication.Service.order.AdminOrderQueryService;
 import com.example.webApplication.Service.order.OrderCancellationService;
+import com.example.webApplication.Service.order.OrderPaymentService;
 import com.example.webApplication.Service.order.OrderProgressService;
 
 @WebMvcTest(
@@ -131,6 +132,9 @@ class SecurityConfigurationTest {
 
     @MockitoBean
     private AdminOrderQueryService adminOrderQueryService;
+
+    @MockitoBean
+    private OrderPaymentService orderPaymentService;
 
     @Test
     void healthEndpointChecksDatabaseAndOmitsDocumentCsp() throws Exception {

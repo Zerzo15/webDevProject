@@ -46,7 +46,20 @@ const COLUMNS: DataTableColumn<AdminOrderSummary>[] = [
     headerClassName: 'text-right',
     render: (row) => money(row.total),
   },
-  { id: 'payment', header: 'Thanh toán', render: (row) => row.paymentMethod },
+  {
+    id: 'payment',
+    header: 'Thanh toán',
+    render: (row) => (
+      <div className="space-y-1">
+        <p>{row.paymentMethod === 'BANK_TRANSFER' ? 'Chuyển khoản' : 'COD'}</p>
+        {row.paymentMethod === 'BANK_TRANSFER' && (
+          <Badge color={row.paymentStatus === 'PAID' ? 'green' : 'amber'}>
+            {row.paymentStatus === 'PAID' ? 'Đã thanh toán' : 'Chưa thanh toán'}
+          </Badge>
+        )}
+      </div>
+    ),
+  },
   {
     id: 'status',
     header: 'Trạng thái',

@@ -58,7 +58,7 @@ public class AdminOrderQueryService {
 
         return PageResponse.from(page.map(order -> new AdminOrderSummaryResponse(
             order.getId(), order.getStatus(), order.getCreatedAt(), emails.get(order.getId()),
-            order.getRecipientName(), order.getTotalAmount(), order.getPaymentMethod(),
+            order.getRecipientName(), order.getTotalAmount(), order.getPaymentMethod(), order.getPaymentStatus(),
             counts.getOrDefault(order.getId(), 0L))));
     }
 

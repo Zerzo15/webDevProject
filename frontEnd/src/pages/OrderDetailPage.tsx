@@ -13,6 +13,7 @@ import {
 import { OrderLines, OrderTotals, RecipientBlock } from '../components/order/OrderSummaryBlocks';
 import { OrderTimeline } from '../components/order/OrderTimeline';
 import { STATUS_COLOR, STATUS_LABEL, formatDateTime, reasonLabel } from '../components/order/orderText';
+import { BankTransferPanel } from '../components/order/BankTransferPanel';
 import { OrderProgress } from '../components/order/OrderProgress';
 import { Button } from '../components/ui/Button';
 import { Badge, EmptyState, Spinner } from '../components/ui/Feedback';
@@ -147,6 +148,13 @@ export function OrderDetailPage() {
       </div>
 
       <OrderProgress status={order.status} />
+
+      {order.paymentMethod === 'BANK_TRANSFER' && order.status !== 'CANCELLED' && order.status !== 'RETURNING' && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold">Thanh toán</h2>
+          <BankTransferPanel orderId={order.id} />
+        </section>
+      )}
 
       {actionError && <p role="alert" className="text-sm text-red-600">{actionError}</p>}
 

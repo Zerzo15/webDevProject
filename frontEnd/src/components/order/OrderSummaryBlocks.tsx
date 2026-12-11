@@ -1,6 +1,7 @@
 import type { OrderDetail } from '../../api/orderApi';
 import { money } from '../voucher/voucherText';
-import { paymentLabel } from './orderText';
+import { Badge } from '../ui/Feedback';
+import { PAYMENT_STATUS_LABEL, paymentLabel } from './orderText';
 
 /** Người nhận, thanh toán, mã vận đơn. Dùng chung cho khách và quản trị. */
 export function RecipientBlock({ order }: { order: OrderDetail }) {
@@ -17,7 +18,14 @@ export function RecipientBlock({ order }: { order: OrderDetail }) {
         </>
       )}
       <dt className="text-neutral-500">Thanh toán</dt>
-      <dd>{paymentLabel(order.paymentMethod)}</dd>
+      <dd className="flex flex-wrap items-center gap-2">
+        {paymentLabel(order.paymentMethod)}
+        {order.paymentMethod === 'BANK_TRANSFER' && (
+          <Badge color={order.paymentStatus === 'PAID' ? 'green' : 'amber'}>
+            {PAYMENT_STATUS_LABEL[order.paymentStatus]}
+          </Badge>
+        )}
+      </dd>
       {order.trackingCode && (
         <>
           <dt className="text-neutral-500">Mã vận đơn</dt>
