@@ -8,6 +8,8 @@ export type PlaceOrderBody = {
   voucherId: number | null;
   /** Tổng khách đang nhìn; server tính lại và từ chối nếu khác. */
   expectedTotal: number;
+  /** Dấu vân tay giỏ hàng lúc xem trước; phát hiện đổi món dù tổng tiền giữ nguyên. */
+  cartFingerprint?: string;
   /** COD (mặc định) hoặc BANK_TRANSFER. */
   paymentMethod?: PaymentMethod;
 };

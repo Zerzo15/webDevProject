@@ -1,5 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import axios from 'axios';
 import { Link } from 'react-router-dom';
+
+import { notifyCartChanged, subscribeCartChanged } from '../api/cartApi';
 
 import { getApiErrorCode } from '../api/errorUtils';
 import {
@@ -21,12 +24,14 @@ import { money } from '../components/voucher/voucherText';
 const MESSAGES: Record<string, string> = {
   'Cart is empty': 'Giỏ hàng đang trống.',
   PRICE_CHANGED: 'Giá đã thay đổi. Hãy xem lại tổng tiền rồi đặt lại.',
+  CART_CHANGED: 'Giỏ hàng đã thay đổi. Hãy xem lại các sản phẩm và tổng tiền trước khi đặt lại.',
   VOUCHER_NOT_CLAIMED: 'Voucher này không còn trong ví của bạn.',
   VOUCHER_INACTIVE: 'Voucher đã ngừng áp dụng.',
   VOUCHER_NOT_STARTED: 'Voucher chưa đến ngày áp dụng.',
   VOUCHER_EXPIRED: 'Voucher đã hết hạn.',
   VOUCHER_USAGE_LIMIT_REACHED: 'Voucher đã hết lượt dùng.',
   VOUCHER_MIN_ORDER_NOT_MET: 'Đơn hàng chưa đạt mức tối thiểu của voucher.',
+  VOUCHER_SHIPPING_ALREADY_FREE: 'Đơn hàng đã được miễn phí giao hàng, không cần dùng voucher này.',
 };
 
 /** Hai lỗi này có câu tiếng Anh kèm id biến thể nên tra theo mã lỗi. */
@@ -53,6 +58,54 @@ function validate(shipping: Shipping): FieldErrors {
   return errors;
 }
 
+type StoredCheckoutKey = { key: string; fingerprint: string };
+
+// RequireAuth chỉ render CheckoutPage sau khi tải xong user nên user.id luôn có giá trị
+const checkoutKeyStorage = (userId: number | undefined) => `welo:checkout-key:${userId ?? 'anon'}`;
+
+function readStoredCheckoutKey(userId: number | undefined): StoredCheckoutKey | null {
+  try {
+    const raw = sessionStorage.getItem(checkoutKeyStorage(userId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredCheckoutKey>;
+    if (typeof parsed.key === 'string' && typeof parsed.fingerprint === 'string') {
+      return { key: parsed.key, fingerprint: parsed.fingerprint };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/** Chỉ dùng lại idempotency key khi fingerprint giỏ hàng trùng khớp; đổi giỏ thì tạo key mới. */
+function resolveIdempotencyKey(userId: number | undefined, fingerprint: string): string {
+  const saved = readStoredCheckoutKey(userId);
+  if (saved && saved.fingerprint === fingerprint) {
+    return saved.key;
+  }
+  const created = newIdempotencyKey();
+  try {
+    sessionStorage.setItem(checkoutKeyStorage(userId), JSON.stringify({ key: created, fingerprint }));
+  } catch {
+    // ignore storage access issues
+  }
+  return created;
+}
+
+function clearIdempotencyKey(userId: number | undefined): void {
+  try {
+    sessionStorage.removeItem(checkoutKeyStorage(userId));
+  } catch {
+    // ignore storage access issues
+  }
+}
+
+const isUncertainNetworkError = (cause: unknown): boolean =>
+  !axios.isAxiosError(cause)
+  || !cause.response
+  || cause.response.status === 408
+  || cause.response.status >= 500;
+
 /** Xem trước đơn, chọn voucher, chọn cách thanh toán và đặt hàng. */
 export function CheckoutPage() {
   const { user } = useAuth();
@@ -67,14 +120,30 @@ export function CheckoutPage() {
     note: '',
   });
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [validationNotice, setValidationNotice] = useState<string | null>(null);
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
   const [placing, setPlacing] = useState(false);
+  const [uncertainSubmission, setUncertainSubmission] = useState(false);
   const [placed, setPlaced] = useState<PlacedOrder | null>(null);
   const [methods, setMethods] = useState<PaymentMethod[]>(['COD']);
   const [method, setMethod] = useState<PaymentMethod>('COD');
-  // Một lần vào trang là một lần mua: bấm lại sau khi rớt mạng vẫn dùng key cũ
-  const [idempotencyKey] = useState(newIdempotencyKey);
   // Chặn cú bấm thứ hai đến trước khi nút kịp bị khóa
   const sending = useRef(false);
+  const busyRef = useRef(true);
+  const previewSeq = useRef(0);
+  const hasPendingKey = useMemo(() => readStoredCheckoutKey(user?.id) !== null, [user?.id]);
+  const previewRef = useRef<CheckoutPreview | null>(null);
+  const recipientRef = useRef<HTMLInputElement>(null);
+  const phoneRef = useRef<HTMLInputElement>(null);
+  const addressRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    previewRef.current = preview;
+  }, [preview]);
+
+  useEffect(() => {
+    busyRef.current = busy;
+  }, [busy]);
 
   const loadVouchers = useCallback(
     () => getMyVouchers()
@@ -84,22 +153,90 @@ export function CheckoutPage() {
   );
 
   useEffect(() => {
+    const seq = ++previewSeq.current;
     previewCheckout(null)
-      .then(setPreview)
-      .catch((cause) => setError(explain(cause)))
+      .then((next) => {
+        if (seq === previewSeq.current) setPreview(next);
+      })
+      .catch((cause) => {
+        if (seq === previewSeq.current) setError(explain(cause));
+      })
       .finally(() => setBusy(false));
     void loadVouchers();
     // Lỗi thì chỉ còn COD
     getPaymentMethods().then(setMethods).catch(() => undefined);
   }, [loadVouchers]);
 
+  useEffect(() => {
+    if (placed || uncertainSubmission) return;
+    const isClientRejection = (cause: unknown): boolean =>
+      axios.isAxiosError(cause) && Boolean(cause.response && cause.response.status >= 400 && cause.response.status < 500);
+
+    const syncFromCart = async () => {
+      if (sending.current || busyRef.current) return;
+      const current = previewRef.current;
+      const seq = ++previewSeq.current;
+      try {
+        const next = await previewCheckout(current?.voucherId ?? null);
+        if (seq !== previewSeq.current) return;
+        setPreview(next);
+        if (
+          current
+          && (current.cartFingerprint !== next.cartFingerprint || current.total !== next.total)
+        ) {
+          setError(null);
+          setSyncNotice('Giỏ hàng vừa thay đổi — thông tin đơn hàng và tổng tiền đã được cập nhật.');
+          void loadVouchers();
+        }
+      } catch (cause) {
+        if (seq !== previewSeq.current) return;
+        // Lỗi mạng / 5xx khi chuyển tab: giữ nguyên preview để không phá mất form đang nhập
+        if (!isClientRejection(cause)) return;
+        if (current?.voucherId != null) {
+          const fallbackSeq = ++previewSeq.current;
+          try {
+            const fallback = await previewCheckout(null);
+            if (fallbackSeq !== previewSeq.current) return;
+            setPreview(fallback);
+            setError(null);
+            setSyncNotice('Giỏ hàng hoặc voucher vừa thay đổi — thông tin đơn hàng đã được cập nhật.');
+            void loadVouchers();
+            return;
+          } catch (fallbackCause) {
+            if (fallbackSeq !== previewSeq.current) return;
+            if (!isClientRejection(fallbackCause)) return;
+          }
+        }
+        setPreview(null);
+        setSyncNotice(null);
+        setError(explain(cause));
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') void syncFromCart();
+    };
+    const onFocus = () => void syncFromCart();
+    const unsubscribe = subscribeCartChanged(() => void syncFromCart());
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      unsubscribe();
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [placed, uncertainSubmission, loadVouchers]);
+
   const select = async (voucherId: number | null) => {
     setBusy(true);
     setError(null);
+    setSyncNotice(null);
+    setUncertainSubmission(false);
+    const seq = ++previewSeq.current;
     try {
-      setPreview(await previewCheckout(voucherId));
+      const next = await previewCheckout(voucherId);
+      if (seq === previewSeq.current) setPreview(next);
     } catch (cause) {
-      setError(explain(cause)); // giữ lựa chọn và số tiền đang đúng trước đó
+      if (seq === previewSeq.current) setError(explain(cause)); // giữ lựa chọn và số tiền đang đúng trước đó
     } finally {
       setBusy(false);
     }
@@ -107,13 +244,17 @@ export function CheckoutPage() {
 
   /** Đặt hàng bị từ chối: tính lại để khách thấy đúng số hiện tại trước khi bấm tiếp. */
   const refreshPreview = async (voucherId: number | null) => {
+    const seq = ++previewSeq.current;
     try {
-      setPreview(await previewCheckout(voucherId));
+      const next = await previewCheckout(voucherId);
+      if (seq === previewSeq.current) setPreview(next);
     } catch {
+      const fallbackSeq = ++previewSeq.current;
       try {
-        setPreview(await previewCheckout(null)); // voucher hỏng thì bỏ voucher
+        const fallback = await previewCheckout(null); // voucher hỏng thì bỏ voucher
+        if (fallbackSeq === previewSeq.current) setPreview(fallback);
       } catch {
-        setPreview(null); // giỏ không còn mua được
+        if (fallbackSeq === previewSeq.current) setPreview(null); // giỏ không còn mua được
       }
     }
     await loadVouchers();
@@ -124,24 +265,45 @@ export function CheckoutPage() {
     if (!preview || sending.current) return;
     const errors = validate(shipping);
     setFieldErrors(errors);
-    if (Object.keys(errors).length > 0) return;
+    if (Object.keys(errors).length > 0) {
+      setValidationNotice('Vui lòng kiểm tra lại các trường thông tin giao hàng bị lỗi.');
+      if (errors.recipientName) recipientRef.current?.focus();
+      else if (errors.phone) phoneRef.current?.focus();
+      else if (errors.address) addressRef.current?.focus();
+      return;
+    }
+    setValidationNotice(null);
 
     sending.current = true;
     setPlacing(true);
     setError(null);
+    setSyncNotice(null);
+    const idempotencyKey = resolveIdempotencyKey(user?.id, preview.cartFingerprint);
     try {
-      setPlaced(await placeOrder({
+      const order = await placeOrder({
         recipientName: shipping.recipientName.trim(),
         phone: normalizePhone(shipping.phone),
         address: shipping.address.trim(),
         note: shipping.note.trim() || null,
         voucherId: preview.voucherId,
         expectedTotal: preview.total,
+        cartFingerprint: preview.cartFingerprint,
         paymentMethod: method,
-      }, idempotencyKey));
+      }, idempotencyKey);
+      clearIdempotencyKey(user?.id);
+      setUncertainSubmission(false);
+      setPlaced(order);
+      notifyCartChanged();
     } catch (cause) {
-      setError(explain(cause, 'Chưa đặt được hàng. Hãy thử lại.'));
-      await refreshPreview(preview.voucherId);
+      if (isUncertainNetworkError(cause)) {
+        // Không gọi refreshPreview: nếu server đã tạo đơn và xóa giỏ, tải lại preview sẽ làm mất nút xác minh
+        setUncertainSubmission(true);
+        setError('Mất kết nối trong khi đặt hàng. Hãy bấm "Kiểm tra & thử lại" để xác minh — hệ thống sẽ không tạo đơn trùng.');
+      } else {
+        setUncertainSubmission(false);
+        setError(explain(cause, 'Chưa đặt được hàng. Hãy thử lại.'));
+        await refreshPreview(preview.voucherId);
+      }
     } finally {
       sending.current = false;
       setPlacing(false);
@@ -149,7 +311,6 @@ export function CheckoutPage() {
   };
 
   const field = (name: keyof Shipping) => ({
-    'aria-label': FIELD_LABELS[name],
     label: FIELD_LABELS[name],
     value: shipping[name],
     error: fieldErrors[name],
@@ -157,6 +318,7 @@ export function CheckoutPage() {
     onChange: (event: { target: { value: string } }) => {
       setShipping((current) => ({ ...current, [name]: event.target.value }));
       setFieldErrors((current) => ({ ...current, [name]: undefined }));
+      setValidationNotice(null);
     },
   });
 
@@ -191,14 +353,29 @@ export function CheckoutPage() {
       {!preview && error && <p role="alert" className="text-sm text-red-600">{error}</p>}
       {busy && !preview && <Spinner />}
       {!busy && !preview && (
-        <Link to="/cart" className="inline-flex min-h-[44px] items-center underline">Về giỏ hàng</Link>
+        <div className="space-y-2">
+          {hasPendingKey && (
+            <p className="text-sm text-neutral-600">
+              Nếu bạn vừa bấm đặt hàng trước khi tải lại trang, đơn hàng có thể đã được tạo.
+            </p>
+          )}
+          <div className="flex flex-wrap gap-x-6">
+            <Link to="/orders" className="inline-flex min-h-[44px] items-center underline">Xem đơn hàng của tôi</Link>
+            <Link to="/cart" className="inline-flex min-h-[44px] items-center underline">Về giỏ hàng</Link>
+          </div>
+        </div>
       )}
       {preview && (
         <>
+          {syncNotice && (
+            <p role="status" className="border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              {syncNotice}
+            </p>
+          )}
           <ul className="divide-y divide-neutral-200 border-y border-neutral-200">
             {preview.items.map((item) => (
               <li key={item.variantId} className="flex justify-between gap-4 py-3 text-sm">
-                <span>{item.productName} ({item.size}, {item.color}) × {item.quantity}</span>
+                <span className="min-w-0 break-words">{item.productName} ({item.size}, {item.color}) × {item.quantity}</span>
                 <span className="shrink-0">{money(item.lineTotal)}</span>
               </li>
             ))}
@@ -220,9 +397,14 @@ export function CheckoutPage() {
 
           <form className="space-y-4" noValidate onSubmit={(event) => void submit(event)}>
             <h2 className="text-lg font-bold">Thông tin giao hàng</h2>
-            <Input {...field('recipientName')} maxLength={100} autoComplete="name" />
-            <Input {...field('phone')} type="tel" autoComplete="tel" />
-            <Textarea {...field('address')} maxLength={500} autoComplete="street-address" />
+            {validationNotice && (
+              <p role="alert" className="border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                {validationNotice}
+              </p>
+            )}
+            <Input ref={recipientRef} {...field('recipientName')} maxLength={100} autoComplete="name" />
+            <Input ref={phoneRef} {...field('phone')} type="tel" autoComplete="tel" />
+            <Textarea ref={addressRef} {...field('address')} maxLength={500} autoComplete="street-address" />
             <Textarea {...field('note')} maxLength={500} />
             {methods.length > 1 && (
               <fieldset className="space-y-2">
@@ -249,8 +431,14 @@ export function CheckoutPage() {
             )}
             {/* Đặt cạnh nút: khách đang ở cuối trang vẫn thấy vì sao đơn bị từ chối */}
             {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-            <Button type="submit" className="w-full" disabled={busy || placing}>
-              {placing ? 'Đang đặt hàng…' : method === 'BANK_TRANSFER' ? `Đặt hàng và lấy mã QR (${money(preview.total)})` : `Đặt hàng (${money(preview.total)})`}
+            <Button type="submit" className="w-full whitespace-normal text-center" disabled={busy || placing}>
+              {placing
+                ? (uncertainSubmission ? 'Đang kiểm tra đơn hàng…' : 'Đang đặt hàng…')
+                : uncertainSubmission
+                  ? 'Kiểm tra & thử lại'
+                  : method === 'BANK_TRANSFER'
+                    ? `Đặt hàng và lấy mã QR (${money(preview.total)})`
+                    : `Đặt hàng (${money(preview.total)})`}
             </Button>
           </form>
         </>

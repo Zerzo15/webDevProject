@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { CART_CHANGED_EVENT, getCart } from '../../api/cartApi';
+import { getCart, subscribeCartChanged } from '../../api/cartApi';
 
 /** Tổng số lượng trong giỏ của customer; các vai trò khác luôn là 0. */
 export function useCartCount(enabled: boolean): number {
@@ -17,10 +17,10 @@ export function useCartCount(enabled: boolean): number {
         .catch(() => undefined);
     };
     load();
-    window.addEventListener(CART_CHANGED_EVENT, load);
+    const unsubscribe = subscribeCartChanged(load);
     return () => {
       cancelled = true;
-      window.removeEventListener(CART_CHANGED_EVENT, load);
+      unsubscribe();
     };
   }, [enabled]);
 

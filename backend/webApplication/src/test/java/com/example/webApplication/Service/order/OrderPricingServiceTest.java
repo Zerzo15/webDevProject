@@ -64,6 +64,45 @@ class OrderPricingServiceTest {
     }
 
     @Test
+    void shippingIsChargedJustBelowThresholdAndFreeAtAndAboveThreshold() {
+        OrderPricing below = service.price(USER, money("499999"), null);
+        assertThat(below.shippingFee()).isEqualByComparingTo("30000");
+        assertPricing(below, "0", "0", "529999");
+
+        OrderPricing exact = service.price(USER, money("500000"), null);
+        assertThat(exact.shippingFee()).isEqualByComparingTo("0");
+        assertPricing(exact, "0", "0", "500000");
+
+        OrderPricing above = service.price(USER, money("567000"), null);
+        assertThat(above.shippingFee()).isEqualByComparingTo("0");
+        assertPricing(above, "0", "0", "567000");
+    }
+
+    @Test
+    void freeShippingThresholdIsCheckedAfterVoucherDiscount() {
+        claimed("OFF50K", VoucherType.FIXED_AMOUNT, "50000");
+
+        // 520.000 - 50.000 = 470.000 < 500.000 -> van tinh phi ship 30.000
+        OrderPricing droppedBelow = service.price(USER, money("520000"), 1L);
+        assertThat(droppedBelow.shippingFee()).isEqualByComparingTo("30000");
+        assertPricing(droppedBelow, "50000", "0", "500000");
+
+        // 550.000 - 50.000 = 500.000 >= 500.000 -> mien phi ship
+        OrderPricing staysAtThreshold = service.price(USER, money("550000"), 1L);
+        assertThat(staysAtThreshold.shippingFee()).isEqualByComparingTo("0");
+        assertPricing(staysAtThreshold, "50000", "0", "500000");
+    }
+
+    @Test
+    void freeShipVoucherAtOrAboveThresholdIsRejectedSoItIsNotWasted() {
+        claimed("SHIP", VoucherType.FREESHIP, "0");
+
+        assertThatThrownBy(() -> service.price(USER, money("500000"), 1L))
+            .isInstanceOf(VoucherNotApplicableException.class)
+            .hasMessage("VOUCHER_SHIPPING_ALREADY_FREE");
+    }
+
+    @Test
     void unclaimedVoucherIsRejected() {
         claimed("SALE", VoucherType.PERCENT, "10");
 

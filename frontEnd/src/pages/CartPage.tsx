@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Minus, Plus, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
-import { getCart, removeCartItem, updateCartItem, type Cart, type CartItem } from '../api/cartApi';
+import { getCart, removeCartItem, subscribeCartChanged, updateCartItem, type Cart, type CartItem } from '../api/cartApi';
 import { getApiErrorCode } from '../api/errorUtils';
 import { Button } from '../components/ui/Button';
 import { Badge, EmptyState, Spinner } from '../components/ui/Feedback';
@@ -34,6 +34,13 @@ export function CartPage() {
 
   useEffect(() => {
     void load();
+    const unsubscribe = subscribeCartChanged(() => void load());
+    const onFocus = () => void load();
+    window.addEventListener('focus', onFocus);
+    return () => {
+      unsubscribe();
+      window.removeEventListener('focus', onFocus);
+    };
   }, [load]);
 
   /** Mọi thao tác đều trả về giỏ mới; lỗi thì tải lại để thấy đúng tồn kho hiện tại. */

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 
 import { listProducts, readApiError, type Category, type Product } from '../../api/catalog';
-import { listNewestProducts, listShopCategories } from '../../api/storefront';
+import { getShippingPolicy, listNewestProducts, listShopCategories } from '../../api/storefront';
 import { CategoryTile } from '../../components/shop/CategoryTile';
 import { ProductCard } from '../../components/shop/ProductCard';
 import { Button } from '../../components/ui/Button';
@@ -15,6 +15,11 @@ export function HomePage() {
   const [error, setError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
   const [categoryImages, setCategoryImages] = useState<Record<number, string>>({});
+  const [freeThreshold, setFreeThreshold] = useState<number>(500000);
+
+  useEffect(() => {
+    void getShippingPolicy().then((policy) => setFreeThreshold(policy.freeThreshold));
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -81,7 +86,8 @@ export function HomePage() {
               Đơn giản, bền, dễ mặc mỗi ngày.
             </h1>
             <p className="max-w-xl text-sm text-neutral-300 md:text-base">
-              Áo, quần và phụ kiện cơ bản cho tủ đồ hằng ngày. Miễn phí giao hàng cho đơn từ 500.000đ.
+              Áo, quần và phụ kiện cơ bản cho tủ đồ hằng ngày.
+              {freeThreshold > 0 ? ` Miễn phí giao hàng cho đơn từ ${freeThreshold.toLocaleString('vi-VN')}đ.` : ''}
             </p>
             <div>
               <Link

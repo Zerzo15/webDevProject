@@ -34,6 +34,7 @@ export type CheckoutPreview = {
   discountAmount: number;
   shippingDiscount: number;
   total: number;
+  cartFingerprint: string;
 };
 
 export const getAvailableVouchers = async () =>

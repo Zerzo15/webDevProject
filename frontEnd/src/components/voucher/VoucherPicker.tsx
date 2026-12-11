@@ -28,7 +28,7 @@ export function VoucherPicker({ vouchers, subtotal, selected, disabled, onSelect
       <label className={`${row} cursor-pointer ${selected === null ? 'border-black' : 'border-neutral-300'}`}>
         <input type="radio" name="voucher" className="mt-1 accent-[#e60012]"
           checked={selected === null} onChange={() => onSelect(null)} />
-        <span className="text-sm">Không dùng voucher</span>
+        <span className="min-w-0 break-words [overflow-wrap:anywhere] text-sm">Không dùng voucher</span>
       </label>
 
       {vouchers.map((voucher) => {
@@ -39,7 +39,7 @@ export function VoucherPicker({ vouchers, subtotal, selected, disabled, onSelect
             className={`${row} ${chosen ? 'border-black' : 'border-neutral-300'} ${reason ? 'opacity-50' : 'cursor-pointer'}`}>
             <input type="radio" name="voucher" className="mt-1 accent-[#e60012]"
               checked={chosen} disabled={reason !== null} onChange={() => onSelect(voucher.id)} />
-            <span className="text-sm">
+            <span className="min-w-0 break-words [overflow-wrap:anywhere] text-sm">
               <span className="block font-semibold">{voucherTitle(voucher)}</span>
               <span className="block text-neutral-500">{voucher.code} · {voucherCondition(voucher)}</span>
               {reason && <span className="block text-red-600">{reason}</span>}

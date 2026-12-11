@@ -25,6 +25,8 @@ import com.example.webApplication.Entity.Tag;
 import com.example.webApplication.Exception.InvalidPageRequestException;
 import com.example.webApplication.Repository.ProductRepo;
 
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
@@ -71,17 +73,18 @@ public class CatalogQueryService {
         return PageResponse.from(mapped);
     }
 
-    private Specification<Product> buildSpecification(ProductFilter filter) {
+    Specification<Product> buildSpecification(ProductFilter filter) {
         Specification<Product> spec = (root, query, cb) -> cb.conjunction();
 
-        String keyword = filter.normalizedKeyword();
-        if (keyword != null) {
-            String like = "%" + keyword + "%";
+        String[] tokens = filter.keywordTokens();
+        for (String token : tokens) {
+            String escaped = token.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+            String like = "%" + escaped + "%";
             spec = spec.and((root, query, cb) -> cb.or(
-                cb.like(cb.lower(root.<String>get("name")), like),
-                cb.like(cb.lower(root.<String>get("slug")), like),
-                cb.like(cb.lower(root.<String>get("brand")), like),
-                cb.like(cb.lower(root.<String>get("material")), like)
+                cb.like(normalizedColumn(cb, root.<String>get("name")), like, '\\'),
+                cb.like(normalizedColumn(cb, root.<String>get("slug")), like, '\\'),
+                cb.like(normalizedColumn(cb, root.<String>get("brand")), like, '\\'),
+                cb.like(normalizedColumn(cb, root.<String>get("material")), like, '\\')
             ));
         }
         if (filter.categoryId() != null) {
@@ -105,14 +108,14 @@ public class CatalogQueryService {
         if (filter.tagId() != null) {
             spec = spec.and(tagSpecification(filter.tagId()));
         }
-        if (filter.inStock() != null) {
-            spec = spec.and(inStockSpecification(filter.inStock()));
+        String variantSize = filter.size() != null && !filter.size().isBlank() ? filter.size().trim() : null;
+        String variantColor = filter.color() != null && !filter.color().isBlank() ? filter.color().trim() : null;
+        if (variantSize != null || variantColor != null || Boolean.TRUE.equals(filter.inStock())) {
+            spec = spec.and(matchingVariantSpecification(
+                variantSize, variantColor, Boolean.TRUE.equals(filter.inStock())));
         }
-        if (filter.size() != null && !filter.size().isBlank()) {
-            spec = spec.and(variantSpecification("size", filter.size().trim()));
-        }
-        if (filter.color() != null && !filter.color().isBlank()) {
-            spec = spec.and(variantSpecification("color", filter.color().trim()));
+        if (Boolean.FALSE.equals(filter.inStock())) {
+            spec = spec.and(outOfStockSpecification(variantSize, variantColor));
         }
         if (filter.createdFrom() != null) {
             spec = spec.and((root, query, cb) -> cb.greaterThanOrEqualTo(
@@ -123,6 +126,15 @@ public class CatalogQueryService {
                 root.<Instant>get("createdAt"), filter.createdTo()));
         }
         return spec;
+    }
+
+    private static Expression<String> normalizedColumn(
+            CriteriaBuilder cb,
+            Expression<String> column) {
+        Expression<String> lowered = cb.lower(column);
+        Expression<String> noHyphen =
+            cb.function("replace", String.class, lowered, cb.literal("-"), cb.literal(" "));
+        return cb.function("replace", String.class, noHyphen, cb.literal("_"), cb.literal(" "));
     }
 
     private Specification<Product> tagSpecification(long tagId) {
@@ -137,26 +149,41 @@ public class CatalogQueryService {
         };
     }
 
-    private Specification<Product> inStockSpecification(boolean inStock) {
+    private Specification<Product> matchingVariantSpecification(String size, String color, boolean requireInStock) {
         return (root, query, cb) -> {
             Subquery<Long> subquery = query.subquery(Long.class);
             Root<ProductVariant> variant = subquery.from(ProductVariant.class);
-            var predicate = cb.and(
-                cb.equal(variant.get("product").get("id"), root.get("id")),
-                cb.greaterThan(variant.<Integer>get("stockQuantity"), 0));
-            subquery.select(variant.get("id")).where(predicate);
-            return inStock ? cb.exists(subquery) : cb.not(cb.exists(subquery));
+            List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
+            predicates.add(cb.equal(variant.get("product").get("id"), root.get("id")));
+            if (size != null) {
+                predicates.add(cb.equal(cb.lower(variant.<String>get("size")), size.toLowerCase()));
+            }
+            if (color != null) {
+                predicates.add(cb.equal(cb.lower(variant.<String>get("color")), color.toLowerCase()));
+            }
+            if (requireInStock) {
+                predicates.add(cb.greaterThan(variant.<Integer>get("stockQuantity"), 0));
+            }
+            subquery.select(variant.get("id")).where(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
+            return cb.exists(subquery);
         };
     }
 
-    private Specification<Product> variantSpecification(String field, String value) {
+    private Specification<Product> outOfStockSpecification(String size, String color) {
         return (root, query, cb) -> {
             Subquery<Long> subquery = query.subquery(Long.class);
             Root<ProductVariant> variant = subquery.from(ProductVariant.class);
-            subquery.select(variant.get("id")).where(
-                cb.equal(variant.get("product").get("id"), root.get("id")),
-                cb.equal(cb.lower(variant.<String>get(field)), value.toLowerCase()));
-            return cb.exists(subquery);
+            List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
+            predicates.add(cb.equal(variant.get("product").get("id"), root.get("id")));
+            if (size != null) {
+                predicates.add(cb.equal(cb.lower(variant.<String>get("size")), size.toLowerCase()));
+            }
+            if (color != null) {
+                predicates.add(cb.equal(cb.lower(variant.<String>get("color")), color.toLowerCase()));
+            }
+            predicates.add(cb.greaterThan(variant.<Integer>get("stockQuantity"), 0));
+            subquery.select(variant.get("id")).where(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
+            return cb.not(cb.exists(subquery));
         };
     }
 
