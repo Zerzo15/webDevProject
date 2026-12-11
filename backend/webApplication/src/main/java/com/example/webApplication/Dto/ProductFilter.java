@@ -27,4 +27,13 @@ public record ProductFilter(
             ? null
             : keyword.trim().toLowerCase(Locale.ROOT);
     }
+
+    /** Tách từ khóa theo dấu gạch ngang, gạch dưới hoặc khoảng trắng để tìm cả "dry fit" lẫn "Dry-Fit". */
+    public String[] keywordTokens() {
+        if (keyword == null || keyword.isBlank()) {
+            return new String[0];
+        }
+        String collapsed = keyword.trim().toLowerCase(Locale.ROOT).replaceAll("[-_\\s]+", " ").trim();
+        return collapsed.isEmpty() ? new String[0] : collapsed.split(" ");
+    }
 }

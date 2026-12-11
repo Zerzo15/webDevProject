@@ -25,6 +25,8 @@ import com.example.webApplication.Entity.Tag;
 import com.example.webApplication.Exception.InvalidPageRequestException;
 import com.example.webApplication.Repository.ProductRepo;
 
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
@@ -74,14 +76,15 @@ public class CatalogQueryService {
     Specification<Product> buildSpecification(ProductFilter filter) {
         Specification<Product> spec = (root, query, cb) -> cb.conjunction();
 
-        String keyword = filter.normalizedKeyword();
-        if (keyword != null) {
-            String like = "%" + keyword + "%";
+        String[] tokens = filter.keywordTokens();
+        for (String token : tokens) {
+            String escaped = token.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+            String like = "%" + escaped + "%";
             spec = spec.and((root, query, cb) -> cb.or(
-                cb.like(cb.lower(root.<String>get("name")), like),
-                cb.like(cb.lower(root.<String>get("slug")), like),
-                cb.like(cb.lower(root.<String>get("brand")), like),
-                cb.like(cb.lower(root.<String>get("material")), like)
+                cb.like(normalizedColumn(cb, root.<String>get("name")), like, '\\'),
+                cb.like(normalizedColumn(cb, root.<String>get("slug")), like, '\\'),
+                cb.like(normalizedColumn(cb, root.<String>get("brand")), like, '\\'),
+                cb.like(normalizedColumn(cb, root.<String>get("material")), like, '\\')
             ));
         }
         if (filter.categoryId() != null) {
@@ -123,6 +126,15 @@ public class CatalogQueryService {
                 root.<Instant>get("createdAt"), filter.createdTo()));
         }
         return spec;
+    }
+
+    private static Expression<String> normalizedColumn(
+            CriteriaBuilder cb,
+            Expression<String> column) {
+        Expression<String> lowered = cb.lower(column);
+        Expression<String> noHyphen =
+            cb.function("replace", String.class, lowered, cb.literal("-"), cb.literal(" "));
+        return cb.function("replace", String.class, noHyphen, cb.literal("_"), cb.literal(" "));
     }
 
     private Specification<Product> tagSpecification(long tagId) {

@@ -375,7 +375,7 @@ export function CheckoutPage() {
           <ul className="divide-y divide-neutral-200 border-y border-neutral-200">
             {preview.items.map((item) => (
               <li key={item.variantId} className="flex justify-between gap-4 py-3 text-sm">
-                <span>{item.productName} ({item.size}, {item.color}) × {item.quantity}</span>
+                <span className="min-w-0 break-words">{item.productName} ({item.size}, {item.color}) × {item.quantity}</span>
                 <span className="shrink-0">{money(item.lineTotal)}</span>
               </li>
             ))}
@@ -431,7 +431,7 @@ export function CheckoutPage() {
             )}
             {/* Đặt cạnh nút: khách đang ở cuối trang vẫn thấy vì sao đơn bị từ chối */}
             {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-            <Button type="submit" className="w-full" disabled={busy || placing}>
+            <Button type="submit" className="w-full whitespace-normal text-center" disabled={busy || placing}>
               {placing
                 ? (uncertainSubmission ? 'Đang kiểm tra đơn hàng…' : 'Đang đặt hàng…')
                 : uncertainSubmission

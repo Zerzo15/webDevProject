@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigationType, useSearchParams } from 'react-router';
 import { SlidersHorizontal, X } from 'lucide-react';
 
 import {
@@ -31,6 +31,15 @@ import {
 /** Backend chỉ nhận 10, 20, 50 hoặc 100. */
 const PAGE_SIZE = 20;
 
+type CachedListState = {
+  page: number;
+  products: Product[];
+  totalElements: number;
+  scrollY: number;
+};
+
+const listCache = new Map<string, CachedListState>();
+
 const chipBase = 'inline-flex min-h-[40px] shrink-0 items-center justify-center border px-4 transition';
 
 function ProductSkeletons({ count }: { count: number }) {
@@ -52,19 +61,39 @@ function ProductSkeletons({ count }: { count: number }) {
 
 export function ProductListPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigationType = useNavigationType();
   const queryKey = searchParams.toString();
   const filters = useMemo(() => readFilters(new URLSearchParams(queryKey)), [queryKey]);
 
-  const [page, setPage] = useState(0);
+  const initialCache = navigationType === 'POP' ? listCache.get(queryKey) : undefined;
+  const [revalidateMaxPage, setRevalidateMaxPage] = useState<number | null>(initialCache ? initialCache.page : null);
+
+  const [page, setPage] = useState(initialCache?.page ?? 0);
+  const [products, setProducts] = useState<Product[]>(initialCache?.products ?? []);
+  const [totalElements, setTotalElements] = useState(initialCache?.totalElements ?? 0);
+  const [loading, setLoading] = useState(!initialCache);
   const [prevQueryKey, setPrevQueryKey] = useState(queryKey);
   if (prevQueryKey !== queryKey) {
     setPrevQueryKey(queryKey);
-    setPage(0);
+    const cached = navigationType === 'POP' ? listCache.get(queryKey) : undefined;
+    if (cached) {
+      setRevalidateMaxPage(cached.page);
+      setPage(cached.page);
+      setProducts(cached.products);
+      setTotalElements(cached.totalElements);
+      setLoading(false);
+    } else {
+      setRevalidateMaxPage(null);
+      setPage(0);
+      setProducts([]);
+      setTotalElements(0);
+      setLoading(true);
+    }
   }
-
-  const [products, setProducts] = useState<Product[]>([]);
-  const [totalElements, setTotalElements] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const productsRef = useRef(products);
+  useEffect(() => {
+    productsRef.current = products;
+  }, [products]);
   const [error, setError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -108,29 +137,83 @@ export function ProductListPage() {
   }, []);
 
   useEffect(() => {
+    if (initialCache?.scrollY) {
+      window.requestAnimationFrame(() => window.scrollTo(0, initialCache.scrollY));
+    }
+    // only restore scroll on initial POP mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const saveScroll = () => {
+      const existing = listCache.get(queryKey);
+      if (existing) {
+        existing.scrollY = window.scrollY;
+      }
+    };
+    window.addEventListener('scroll', saveScroll, { passive: true });
+    return () => {
+      saveScroll();
+      window.removeEventListener('scroll', saveScroll);
+    };
+  }, [queryKey]);
+
+  useEffect(() => {
     let cancelled = false;
     const current = readFilters(new URLSearchParams(queryKey));
+    const baseQuery = {
+      size: PAGE_SIZE,
+      sorts: [parseSort(current.sort)],
+      keyword: current.keyword || undefined,
+      categoryId: current.categoryId ? Number(current.categoryId) : undefined,
+      tagId: current.tagId ? Number(current.tagId) : undefined,
+      minPrice: current.minPrice ? Number(current.minPrice) : undefined,
+      maxPrice: current.maxPrice ? Number(current.maxPrice) : undefined,
+      variantSize: current.size || undefined,
+      color: current.color || undefined,
+      inStock: current.inStock ? true : undefined,
+    };
 
     const load = async () => {
+      if (revalidateMaxPage !== null) {
+        setRevalidateMaxPage(null);
+        try {
+          const pages = await Promise.all(
+            Array.from({ length: revalidateMaxPage + 1 }, (_, index) =>
+              listProducts({ ...baseQuery, page: index }),
+            ),
+          );
+          if (cancelled) return;
+          const fresh = pages.flatMap((p) => p.content);
+          const total = pages[pages.length - 1]?.totalElements ?? 0;
+          setProducts(fresh);
+          setTotalElements(total);
+          listCache.set(queryKey, {
+            page: revalidateMaxPage,
+            products: fresh,
+            totalElements: total,
+            scrollY: window.scrollY,
+          });
+        } catch {
+          // Keep restored cache if background revalidation fails
+        }
+        return;
+      }
+
       setLoading(true);
       setError(null);
       try {
-        const response = await listProducts({
-          page,
-          size: PAGE_SIZE,
-          sorts: [parseSort(current.sort)],
-          keyword: current.keyword || undefined,
-          categoryId: current.categoryId ? Number(current.categoryId) : undefined,
-          tagId: current.tagId ? Number(current.tagId) : undefined,
-          minPrice: current.minPrice ? Number(current.minPrice) : undefined,
-          maxPrice: current.maxPrice ? Number(current.maxPrice) : undefined,
-          variantSize: current.size || undefined,
-          color: current.color || undefined,
-          inStock: current.inStock ? true : undefined,
-        });
+        const response = await listProducts({ ...baseQuery, page });
         if (cancelled) return;
-        setProducts((existing) => (page === 0 ? response.content : [...existing, ...response.content]));
+        const next = page === 0 ? response.content : [...productsRef.current, ...response.content];
+        setProducts(next);
         setTotalElements(response.totalElements);
+        listCache.set(queryKey, {
+          page,
+          products: next,
+          totalElements: response.totalElements,
+          scrollY: window.scrollY,
+        });
       } catch (loadError) {
         if (!cancelled) setError(readApiError(loadError).message);
       } finally {
@@ -142,7 +225,7 @@ export function ProductListPage() {
     return () => {
       cancelled = true;
     };
-  }, [queryKey, page, reloadToken]);
+  }, [queryKey, page, reloadToken, revalidateMaxPage]);
 
   const activeCount = countActiveFilters(filters);
   const hasMore = products.length < totalElements;
