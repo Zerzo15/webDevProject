@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, Outlet } from 'react-router';
+import { Link, NavLink, Outlet } from 'react-router';
 import { Menu, Search, ShoppingBag, X } from 'lucide-react';
 
 import { useAuth } from '../../auth/AuthContext';
@@ -51,7 +51,13 @@ export function AppShell() {
 
           <nav className="hidden md:flex items-center gap-6 font-medium text-sm whitespace-nowrap">
             {navItems.map((item) => (
-              <Link key={item.to} to={item.to} className="py-5 hover:text-[#e60012]">{item.label}</Link>
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={({ isActive }) => `py-5 hover:text-[#e60012] ${isActive ? 'text-[#e60012]' : ''}`}
+              >
+                {item.label}
+              </NavLink>
             ))}
           </nav>
 
