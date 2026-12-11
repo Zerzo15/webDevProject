@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 
-import { readApiError, type Category, type Product } from '../../api/catalog';
+import { listProducts, readApiError, type Category, type Product } from '../../api/catalog';
 import { listNewestProducts, listShopCategories } from '../../api/storefront';
+import { CategoryTile } from '../../components/shop/CategoryTile';
 import { ProductCard } from '../../components/shop/ProductCard';
 import { Button } from '../../components/ui/Button';
 import { Skeleton } from '../../components/ui/Feedback';
@@ -13,6 +14,7 @@ export function HomePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
+  const [categoryImages, setCategoryImages] = useState<Record<number, string>>({});
 
   useEffect(() => {
     let cancelled = false;
@@ -41,25 +43,70 @@ export function HomePage() {
     };
   }, [reloadToken]);
 
+  // Ảnh thẻ danh mục: lấy ảnh chính của sản phẩm mới nhất trong từng danh mục.
+  useEffect(() => {
+    if (categories.length === 0) return;
+    let cancelled = false;
+    Promise.allSettled(
+      categories.map((category) =>
+        listProducts({
+          page: 0,
+          size: 10,
+          sorts: [{ field: 'createdAt', direction: 'desc' }],
+          categoryId: category.id,
+        }).then((response) => [category.id, response.content.find((item) => item.primaryImageUrl)?.primaryImageUrl] as const),
+      ),
+    ).then((results) => {
+      if (cancelled) return;
+      const images: Record<number, string> = {};
+      results.forEach((result) => {
+        if (result.status === 'fulfilled' && result.value[1]) images[result.value[0]] = result.value[1];
+      });
+      setCategoryImages(images);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [categories]);
+
+  const heroImages = products.filter((product) => product.primaryImageUrl).slice(0, 4);
+
   return (
     <div>
       <section className="bg-neutral-900 text-white">
-        <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-14 md:py-20">
-          <p className="text-xs font-semibold tracking-[0.3em] text-neutral-400">WELO LIFEWEAR</p>
-          <h1 className="max-w-2xl text-3xl font-bold leading-tight md:text-5xl">
-            Đơn giản, bền, dễ mặc mỗi ngày.
-          </h1>
-          <p className="max-w-xl text-sm text-neutral-300 md:text-base">
-            Áo, quần và phụ kiện cơ bản cho tủ đồ hằng ngày. Miễn phí giao hàng cho đơn từ 500.000đ.
-          </p>
-          <div>
-            <Link
-              to="/products"
-              className="inline-flex min-h-[44px] items-center justify-center bg-[#e60012] px-6 text-sm font-semibold text-white hover:brightness-90"
-            >
-              Xem sản phẩm
-            </Link>
+        <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 py-10 md:grid-cols-2 md:py-16">
+          <div className="flex flex-col gap-4">
+            <p className="text-xs font-semibold tracking-[0.3em] text-neutral-400">WELO LIFEWEAR</p>
+            <h1 className="max-w-2xl text-3xl font-bold leading-tight md:text-5xl">
+              Đơn giản, bền, dễ mặc mỗi ngày.
+            </h1>
+            <p className="max-w-xl text-sm text-neutral-300 md:text-base">
+              Áo, quần và phụ kiện cơ bản cho tủ đồ hằng ngày. Miễn phí giao hàng cho đơn từ 500.000đ.
+            </p>
+            <div>
+              <Link
+                to="/products"
+                className="inline-flex min-h-[48px] items-center justify-center bg-[#e60012] px-8 hover:brightness-90"
+              >
+                <span className="text-sm font-semibold">Xem sản phẩm</span>
+              </Link>
+            </div>
           </div>
+
+          {heroImages.length > 0 && (
+            <div className="grid grid-cols-4 gap-2 md:max-w-xs md:grid-cols-2 md:justify-self-end md:gap-3 md:pb-6" aria-hidden="true">
+              {heroImages.map((product, index) => (
+                <Link
+                  key={product.id}
+                  to={`/products/${product.id}`}
+                  tabIndex={-1}
+                  className={`block aspect-[3/4] overflow-hidden bg-neutral-800 ${index % 2 === 1 ? 'md:translate-y-6' : ''}`}
+                >
+                  <img src={product.primaryImageUrl ?? ''} alt="" className="h-full w-full object-cover" />
+                </Link>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
@@ -78,13 +125,7 @@ export function HomePage() {
             <h2 className="mb-3 text-lg font-bold">Danh mục</h2>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
               {categories.map((category) => (
-                <Link
-                  key={category.id}
-                  to={`/products?categoryId=${category.id}`}
-                  className="flex min-h-[72px] items-center justify-center border border-neutral-200 bg-neutral-50 px-3 text-center text-sm font-medium hover:border-neutral-400"
-                >
-                  {category.name}
-                </Link>
+                <CategoryTile key={category.id} category={category} imageUrl={categoryImages[category.id]} />
               ))}
             </div>
           </section>

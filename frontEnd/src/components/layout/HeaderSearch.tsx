@@ -8,7 +8,14 @@ type HeaderSearchProps = { className?: string; autoFocus?: boolean; onDone?: () 
 export function HeaderSearch({ className = '', autoFocus = false, onDone }: HeaderSearchProps) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const [value, setValue] = useState(searchParams.get('keyword') ?? '');
+  const keywordInUrl = searchParams.get('keyword') ?? '';
+  const [value, setValue] = useState(keywordInUrl);
+  const [prevKeyword, setPrevKeyword] = useState(keywordInUrl);
+  // URL đổi từ nơi khác (bỏ chip lọc, nút Back) thì ô tìm kiếm theo URL.
+  if (prevKeyword !== keywordInUrl) {
+    setPrevKeyword(keywordInUrl);
+    setValue(keywordInUrl);
+  }
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
