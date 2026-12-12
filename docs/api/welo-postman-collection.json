@@ -34,8 +34,13 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/health",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "health"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "health"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -71,8 +76,14 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/user/register",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "user", "register"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "register"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -100,8 +111,14 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/user/verify-email",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "user", "verify-email"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "verify-email"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -129,8 +146,14 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/user/resend-verification",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "user", "resend-verification"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "resend-verification"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -158,8 +181,14 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/user/login",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "user", "login"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "login"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -203,8 +232,14 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/user/login",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "user", "login"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "login"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -248,8 +283,14 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/user/login",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "user", "login"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "login"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -293,8 +334,14 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/user/refresh-token",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "user", "refresh-token"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "refresh-token"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -329,8 +376,14 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/user/logout",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "user", "logout"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "logout"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -344,8 +397,14 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/user/me",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "user", "me"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "me"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -387,8 +446,14 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/user/me",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "user", "me"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "me"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -427,8 +492,15 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/user/me/change-password",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "user", "me", "change-password"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "me",
+                "change-password"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -463,8 +535,14 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/admin/users?page=0&size=10&sort=createdAt,desc",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "admin", "users"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users"
+              ],
               "query": [
                 {
                   "key": "page",
@@ -508,8 +586,14 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/admin/users",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "admin", "users"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -548,8 +632,15 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/admin/users/1",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "admin", "users", "1"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users",
+                "1"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -584,8 +675,15 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/admin/users/1",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "admin", "users", "1"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users",
+                "1"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -611,8 +709,16 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/admin/users/1/restore",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "admin", "users", "1", "restore"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users",
+                "1",
+                "restore"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -638,8 +744,16 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/admin/users/1/permanent",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "admin", "users", "1", "permanent"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users",
+                "1",
+                "permanent"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -665,8 +779,13 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/categories?page=0&size=10",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "categories"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "categories"
+              ],
               "query": [
                 {
                   "key": "page",
@@ -690,8 +809,14 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/categories/1",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "categories", "1"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "categories",
+                "1"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -714,8 +839,13 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/categories",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "categories"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "categories"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -754,8 +884,14 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/categories/1",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "categories", "1"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "categories",
+                "1"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -790,8 +926,14 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/categories/1",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "categories", "1"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "categories",
+                "1"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -817,8 +959,15 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/categories/1/restore",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "categories", "1", "restore"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "categories",
+                "1",
+                "restore"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -844,8 +993,15 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/categories/1/permanent",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "categories", "1", "permanent"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "categories",
+                "1",
+                "permanent"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -871,8 +1027,13 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/tags",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "tags"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tags"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -895,8 +1056,13 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/tags",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "tags"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tags"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -931,8 +1097,13 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/products?page=0&size=10&sort=createdAt,desc",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "products"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "products"
+              ],
               "query": [
                 {
                   "key": "page",
@@ -960,8 +1131,14 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/products/1",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "products", "1"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "products",
+                "1"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -984,8 +1161,13 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/products",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "products"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "products"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1024,8 +1206,14 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/products/1",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "products", "1"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "products",
+                "1"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1060,8 +1248,14 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/products/1",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "products", "1"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "products",
+                "1"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1087,8 +1281,15 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/products/1/restore",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "products", "1", "restore"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "products",
+                "1",
+                "restore"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1114,8 +1315,15 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/products/1/permanent",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "products", "1", "permanent"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "products",
+                "1",
+                "permanent"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1141,8 +1349,15 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/products/1/images",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "products", "1", "images"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "products",
+                "1",
+                "images"
+              ]
             }
           }
         },
@@ -1158,8 +1373,15 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/products/1/images",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "products", "1", "images"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "products",
+                "1",
+                "images"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1195,8 +1417,17 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/products/1/images/1/primary",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "products", "1", "images", "1", "primary"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "products",
+                "1",
+                "images",
+                "1",
+                "primary"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1226,8 +1457,16 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/products/1/images/order",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "products", "1", "images", "order"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "products",
+                "1",
+                "images",
+                "order"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1262,8 +1501,16 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/products/1/images/1",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "products", "1", "images", "1"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "products",
+                "1",
+                "images",
+                "1"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1289,8 +1536,13 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/cart",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "cart"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cart"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1320,8 +1572,14 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/cart/items",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "cart", "items"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cart",
+                "items"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1360,8 +1618,15 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/cart/items/1",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "cart", "items", "1"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cart",
+                "items",
+                "1"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1396,8 +1661,15 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/cart/items/1",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "cart", "items", "1"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cart",
+                "items",
+                "1"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1423,8 +1695,14 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/vouchers/available",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "vouchers", "available"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "vouchers",
+                "available"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1445,8 +1723,14 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/vouchers/mine",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "vouchers", "mine"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "vouchers",
+                "mine"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1472,8 +1756,15 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/vouchers/1/claim",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "vouchers", "1", "claim"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "vouchers",
+                "1",
+                "claim"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1503,8 +1794,14 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/checkout/preview",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "checkout", "preview"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "checkout",
+                "preview"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1539,8 +1836,14 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/admin/vouchers?page=0&size=10",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "admin", "vouchers"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "vouchers"
+              ],
               "query": [
                 {
                   "key": "page",
@@ -1571,8 +1874,15 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/admin/vouchers/1",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "admin", "vouchers", "1"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "vouchers",
+                "1"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1602,8 +1912,14 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/admin/vouchers",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "admin", "vouchers"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "vouchers"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1642,8 +1958,15 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/admin/vouchers/1",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "admin", "vouchers", "1"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "vouchers",
+                "1"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1678,8 +2001,15 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/admin/vouchers/1",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "admin", "vouchers", "1"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "vouchers",
+                "1"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1705,8 +2035,16 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/admin/vouchers/1/restore",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "admin", "vouchers", "1", "restore"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "vouchers",
+                "1",
+                "restore"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1732,8 +2070,16 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/admin/vouchers/1/permanent",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "admin", "vouchers", "1", "permanent"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "vouchers",
+                "1",
+                "permanent"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1772,8 +2118,13 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/orders",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "orders"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1803,8 +2154,13 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/orders?page=0&size=10",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "orders"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ],
               "query": [
                 {
                   "key": "page",
@@ -1835,8 +2191,14 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/orders/cancel-reasons",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "orders", "cancel-reasons"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                "cancel-reasons"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1857,8 +2219,14 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/orders/1",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "orders", "1"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                "1"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1888,8 +2256,15 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/orders/1/cancel",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "orders", "1", "cancel"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                "1",
+                "cancel"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1924,8 +2299,15 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/orders/1/confirm-received",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "orders", "1", "confirm-received"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                "1",
+                "confirm-received"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1951,8 +2333,14 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/admin/orders?page=0&size=10",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "admin", "orders"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "orders"
+              ],
               "query": [
                 {
                   "key": "page",
@@ -1983,8 +2371,15 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/admin/orders/1",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "admin", "orders", "1"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "orders",
+                "1"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -2014,8 +2409,16 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/admin/orders/1/transitions",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "admin", "orders", "1", "transitions"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "orders",
+                "1",
+                "transitions"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -2050,8 +2453,16 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/admin/orders/1/receive-return",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "admin", "orders", "1", "receive-return"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "orders",
+                "1",
+                "receive-return"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -2086,8 +2497,16 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/admin/inventory/1/adjust",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "admin", "inventory", "1", "adjust"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "inventory",
+                "1",
+                "adjust"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -2117,8 +2536,16 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/admin/inventory/1/adjustments?page=0&size=10",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "admin", "inventory", "1", "adjustments"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "inventory",
+                "1",
+                "adjustments"
+              ],
               "query": [
                 {
                   "key": "page",
@@ -2348,6 +2775,209 @@
               }
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "15. Payments & SePay",
+      "item": [
+        {
+          "name": "Get Payment Methods (CUSTOMER)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/checkout/payment-methods",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "checkout",
+                "payment-methods"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Order Payment Info / VietQR (CUSTOMER)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/{{orderId}}/payment",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                "{{orderId}}",
+                "payment"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create SePay Checkout Form (CUSTOMER)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrfToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/{{orderId}}/sepay-checkout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                "{{orderId}}",
+                "sepay-checkout"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Confirm Order Payment (STAFF/ADMIN)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrfToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/orders/{{orderId}}/confirm-payment",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "orders",
+                "{{orderId}}",
+                "confirm-payment"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "SePay IPN Callback (X-Secret-Key)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Secret-Key",
+                "value": "replace-with-sepay-ipn-or-secret-key"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/payments/sepay-ipn",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "payments",
+                "sepay-ipn"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"notification_type\": \"ORDER_PAID\",\n  \"order\": {\n    \"order_status\": \"CAPTURED\",\n    \"order_invoice_number\": \"WELO{{orderId}}\",\n    \"order_amount\": 180000\n  },\n  \"transaction\": {\n    \"transaction_id\": \"TX-TEST-001\",\n    \"transaction_status\": \"APPROVED\",\n    \"transaction_amount\": 180000\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "SePay Bank Webhook (Apikey)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Apikey replace-with-sepay-api-key"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/payments/sepay-webhook",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "payments",
+                "sepay-webhook"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 9001,\n  \"accountNumber\": \"1234567890\",\n  \"code\": null,\n  \"content\": \"WELO{{orderId}}\",\n  \"transferType\": \"in\",\n  \"transferAmount\": 180000,\n  \"referenceCode\": \"FT123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
         }
       ]
     }

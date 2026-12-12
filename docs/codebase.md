@@ -1,6 +1,6 @@
 # WELO codebase guide
 
-This guide describes the implemented application as of 2026-12-11. The operational source of truth for setup and deployment is the repository [README](../README.md); the original project plan is in [proposal.md](proposal.md), and mandatory course criteria are in [rule.md](rule.md).
+This guide describes the implemented application as of 2026-12-12. The operational source of truth for setup and deployment is the repository [README](../README.md); the original project plan is in [proposal.md](proposal.md), and mandatory course criteria are in [rule.md](rule.md).
 
 ## Architecture
 
@@ -26,7 +26,7 @@ backend/webApplication/
     Service/        Business logic, mail, cleanup, and image storage
     Utility/        Pagination, filtering, and shared helpers
   src/main/resources/
-    db/migrations/  Flyway migrations V1–V7
+    db/migrations/  Flyway migrations V1–V9
   src/test/java/    Unit, service, controller, and configuration tests
 frontEnd/src/
   api/              API clients and Axios configuration
@@ -46,9 +46,16 @@ Authentication uses BCrypt-hashed passwords, short-lived JWT access tokens, and 
 
 The login rate limiter is in-memory and scoped by remote IP plus login ID. Its state is per backend process; do not assume rate limits are shared across multiple replicas or survive process restarts.
 
+## Payments (VietQR & SePay)
+
+When `PAYMENT_BANK_BIN` and `PAYMENT_BANK_ACCOUNT_NO` are configured, `GET /api/checkout/payment-methods` exposes `BANK_TRANSFER` alongside `COD`. Unpaid `BANK_TRANSFER` orders support:
+- **VietQR + polling:** `GET /api/orders/{id}/payment` returns bank transfer details and a VietQR payload; `BankTransferPanel` polls every 4s until `paymentStatus` becomes `PAID`.
+- **SePay Payment Gateway:** When `PAYMENT_SEPAY_MERCHANT_ID` and `PAYMENT_SEPAY_SECRET_KEY` are set, `POST /api/orders/{id}/sepay-checkout` returns an HMAC-SHA256 signed form (`action` + `fields`) that the frontend submits via browser `POST` to SePay (`OrderDetailPage` handles the `?payment=success|error|cancel` return query parameter).
+- **Payment confirmation:** Orders are marked `PAID` automatically via `POST /api/payments/sepay-ipn` (`X-Secret-Key` matching `PAYMENT_SEPAY_IPN_SECRET` or `PAYMENT_SEPAY_SECRET_KEY`) or `POST /api/payments/sepay-webhook` (`Authorization: Apikey <PAYMENT_SEPAY_API_KEY>`), or manually by staff/admin via `POST /api/admin/orders/{id}/confirm-payment`. Both SePay callback endpoints are `permitAll()` and CSRF-exempt in `SecurityConfiguration`, authenticating exclusively via their shared secrets.
+
 ## Database and storage
 
-Flyway migrations V1–V7 create and evolve the MySQL schema. Hibernate runs with `ddl-auto=validate`. Product image metadata is stored in MySQL; image objects are stored in Supabase Storage in production or local disk in development.
+Flyway migrations V1–V9 create and evolve the MySQL schema. Hibernate runs with `ddl-auto=validate`. Product image metadata is stored in MySQL; image objects are stored in Supabase Storage in production or local disk in development.
 
 The production bucket is intended for public image reads. Upload and delete operations go through the backend using the Supabase service-role key, which must never be exposed to the browser.
 
