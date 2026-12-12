@@ -916,6 +916,22 @@ paths:
               schema:
                 $ref: "#/components/schemas/CartResponse"
 
+  /api/checkout/payment-methods:
+    get:
+      tags: [Checkout]
+      summary: List enabled payment methods for checkout (CUSTOMER)
+      operationId: listPaymentMethods
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Enabled payment methods (`COD`, and `BANK_TRANSFER` when bank config is enabled)
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: string, enum: [COD, BANK_TRANSFER] }
+
   /api/checkout/preview:
     post:
       tags: [Checkout]
@@ -1276,6 +1292,46 @@ tags:
                 $ref: "#/components/schemas/OrderResponse"
         "409": { $ref: "#/components/responses/Conflict" }
 
+  /api/orders/{id}/payment:
+    get:
+      tags: [Orders (Customer)]
+      summary: Get VietQR bank transfer info and payment status for an order (CUSTOMER)
+      operationId: getOrderPaymentInfo
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+      responses:
+        "200":
+          description: Bank transfer details and VietQR payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentInfoResponse"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/orders/{id}/sepay-checkout:
+    post:
+      tags: [Orders (Customer)]
+      summary: Create signed SePay Payment Gateway checkout form fields (CUSTOMER)
+      description: Returns the SePay checkout URL and HMAC-SHA256 signed fields for the frontend to submit via an HTML POST form.
+      operationId: createSepayCheckout
+      security:
+        - bearerAuth: []
+        - csrfCookie: []
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+      responses:
+        "200":
+          description: Signed SePay checkout form action and fields
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SepayCheckoutResponse"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   /api/admin/orders:
     get:
       tags: [Admin Orders]
@@ -1382,6 +1438,27 @@ tags:
                 $ref: "#/components/schemas/OrderResponse"
         "403": { $ref: "#/components/responses/Forbidden" }
         "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/admin/orders/{id}/confirm-payment:
+    post:
+      tags: [Admin Orders]
+      summary: Manually confirm bank transfer payment received (STAFF/ADMIN)
+      operationId: confirmOrderPayment
+      security:
+        - bearerAuth: []
+        - csrfCookie: []
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+      responses:
+        "200":
+          description: Order marked as PAID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderResponse"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /api/admin/inventory/{variantId}/adjust:
     post:
@@ -1592,6 +1669,68 @@ tags:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/Tag' }
+
+  /api/payments/sepay-ipn:
+    post:
+      tags: [Payments]
+      summary: SePay Payment Gateway IPN callback (public, X-Secret-Key)
+      description: Receives ORDER_PAID notifications from SePay Payment Gateway. Authenticated by the `X-Secret-Key` header (no JWT or CSRF token).
+      operationId: sepayIpn
+      parameters:
+        - name: X-Secret-Key
+          in: header
+          required: false
+          schema: { type: string }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SepayIpnRequest"
+      responses:
+        "200":
+          description: IPN accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SepayCallbackResponse"
+        "401":
+          description: Invalid or missing X-Secret-Key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SepayCallbackResponse"
+
+  /api/payments/sepay-webhook:
+    post:
+      tags: [Payments]
+      summary: SePay bank transfer webhook callback (public, Apikey)
+      description: Receives bank transaction notifications from SePay. Authenticated by `Authorization: Apikey <key>` (no JWT or CSRF token).
+      operationId: sepayWebhook
+      parameters:
+        - name: Authorization
+          in: header
+          required: false
+          schema: { type: string, example: "Apikey your-sepay-api-key" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SepayWebhookRequest"
+      responses:
+        "200":
+          description: Webhook processed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SepayWebhookResponse"
+        "401":
+          description: Invalid or missing Apikey
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SepayCallbackResponse"
 
 components:
   securitySchemes:
@@ -2086,6 +2225,7 @@ components:
         note: { type: string, nullable: true }
         voucherId: { type: integer, format: int64, nullable: true }
         expectedTotal: { type: number, nullable: true }
+        paymentMethod: { type: string, nullable: true, enum: [COD, BANK_TRANSFER], default: COD }
 
     OrderResponse:
       type: object
@@ -2098,6 +2238,8 @@ components:
         address: { type: string }
         note: { type: string, nullable: true }
         paymentMethod: { type: string, example: COD }
+        paymentStatus: { type: string, enum: [UNPAID, PAID], example: UNPAID }
+        paidAt: { type: string, format: date-time, nullable: true }
         trackingCode: { type: string, nullable: true }
         items:
           type: array
@@ -2147,6 +2289,7 @@ components:
         recipientName: { type: string }
         total: { type: number }
         paymentMethod: { type: string }
+        paymentStatus: { type: string, enum: [UNPAID, PAID] }
         itemCount: { type: integer, format: int64 }
 
     AdminOrderResponse:
@@ -2170,6 +2313,67 @@ components:
         trackingCode: { type: string, nullable: true }
         reasonCode: { type: string, nullable: true }
         note: { type: string, nullable: true }
+
+    PaymentInfoResponse:
+      type: object
+      properties:
+        orderId: { type: integer, format: int64 }
+        paymentMethod: { type: string, enum: [COD, BANK_TRANSFER] }
+        paymentStatus: { type: string, enum: [UNPAID, PAID] }
+        paidAt: { type: string, format: date-time, nullable: true }
+        amount: { type: number }
+        bankName: { type: string }
+        accountNo: { type: string }
+        accountName: { type: string }
+        transferContent: { type: string }
+        qrPayload: { type: string }
+
+    SepayCheckoutResponse:
+      type: object
+      properties:
+        action: { type: string, example: "https://pay-sandbox.sepay.vn/v1/checkout/init" }
+        fields:
+          type: object
+          additionalProperties: { type: string }
+
+    SepayIpnRequest:
+      type: object
+      properties:
+        notification_type: { type: string, example: ORDER_PAID }
+        order:
+          type: object
+          properties:
+            order_status: { type: string, example: CAPTURED }
+            order_invoice_number: { type: string, example: WELO1 }
+            order_amount: { type: number }
+        transaction:
+          type: object
+          properties:
+            transaction_id: { type: string }
+            transaction_status: { type: string }
+            transaction_amount: { type: number }
+
+    SepayWebhookRequest:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        accountNumber: { type: string }
+        code: { type: string, nullable: true }
+        content: { type: string }
+        transferType: { type: string, example: in }
+        transferAmount: { type: number }
+        referenceCode: { type: string, nullable: true }
+
+    SepayCallbackResponse:
+      type: object
+      properties:
+        success: { type: boolean }
+
+    SepayWebhookResponse:
+      type: object
+      properties:
+        success: { type: boolean }
+        matched: { type: boolean }
 
     StockAdjustRequest:
       type: object

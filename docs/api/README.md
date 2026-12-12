@@ -2,8 +2,8 @@
 
 | File | What it holds |
 | --- | --- |
-| `openapi.yaml` | The API contract: 49 paths, schemas, status codes, security. Keep it in step with the controllers. |
-| `welo-postman-collection.json` | Postman v2.1 collection: 14 folders, 81 requests. |
+| `openapi.yaml` | The API contract: 54 paths, schemas, status codes, security. Keep it in step with the controllers. |
+| `welo-postman-collection.json` | Postman v2.1 collection: 15 folders, 77 requests. |
 | `welo-postman-environment.json` | Postman environment with `baseUrl` and the ids that the requests need. |
 
 ## Use the collection
@@ -17,6 +17,13 @@
 For the deployed site, copy the environment and set `baseUrl` to the public URL.
 
 `voucherId` is the id of a voucher in the customer's wallet, not the voucher code. Checkout Preview and Place Order use it. Set it to a voucher the customer has claimed, or set it to `null` to order without a voucher.
+
+## Payments & SePay
+
+Folder **15. Payments & SePay** covers VietQR bank transfers (`GET /api/checkout/payment-methods`, `GET /api/orders/{id}/payment`, `POST /api/admin/orders/{id}/confirm-payment`) and the SePay Payment Gateway (`POST /api/orders/{id}/sepay-checkout`, `POST /api/payments/sepay-ipn`, `POST /api/payments/sepay-webhook`).
+
+- `POST /api/orders/{id}/sepay-checkout` returns `{ action, fields }` (an HMAC-SHA256 signed form); the frontend submits an HTML `<form method="POST">` to `action`, and SePay redirects back to `/orders/{id}?payment=success|error|cancel`.
+- `POST /api/payments/sepay-ipn` and `POST /api/payments/sepay-webhook` are public and CSRF-exempt; authenticate them with `X-Secret-Key` (matching `PAYMENT_SEPAY_IPN_SECRET` or `PAYMENT_SEPAY_SECRET_KEY`) or `Authorization: Apikey <PAYMENT_SEPAY_API_KEY>` respectively.
 
 ## Role examples
 
@@ -35,7 +42,7 @@ Folder **14. Role checks (expected 401/403)** holds one request per guard. Login
 
 ## Demo accounts
 
-The `demo` profile makes these accounts from `app.demo.seed-password`. The email names are in the environment file.
+The `demo` profile makes these accounts from `app.demo.seed-password`. The email names are in the environment file. Contact the dev for demo accounts password.
 
 | Role | Email |
 | --- | --- |
